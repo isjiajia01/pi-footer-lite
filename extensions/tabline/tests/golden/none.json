@@ -404,7 +404,7 @@
  },
  {
   "step": "run-start top w=120 h=0",
-  "value": "── · Computing… ────────────────────────────────────────────────────────────────────────────────────────────────────────"
+  "value": "── ✻ Computing… ────────────────────────────────────────────────────────────────────────────────────────────────────────"
  },
  {
   "step": "run-start bottom w=120 h=0",
@@ -412,7 +412,7 @@
  },
  {
   "step": "run-start top w=120 h=3",
-  "value": "── · Computing… ─────────────────────────────────────── ↑ 3 more ───────────────────────────────────────────────────────"
+  "value": "── ✻ Computing… ─────────────────────────────────────── ↑ 3 more ───────────────────────────────────────────────────────"
  },
  {
   "step": "run-start bottom w=120 h=3",
@@ -420,7 +420,7 @@
  },
  {
   "step": "run-start top w=30 h=0",
-  "value": "── · Computing… ──────────────"
+  "value": "── ✻ Computing… ──────────────"
  },
  {
   "step": "run-start bottom w=30 h=0",
@@ -428,7 +428,7 @@
  },
  {
   "step": "run-start top w=30 h=3",
-  "value": "── · Computing… ──────────────"
+  "value": "── ✻ Computing… ──────────────"
  },
  {
   "step": "run-start bottom w=30 h=3",
@@ -436,7 +436,7 @@
  },
  {
   "step": "run-start top w=12 h=0",
-  "value": "────────────"
+  "value": "── ✻ ───────"
  },
  {
   "step": "run-start bottom w=12 h=0",
@@ -444,7 +444,7 @@
  },
  {
   "step": "run-start top w=12 h=3",
-  "value": "────────────"
+  "value": "── ✻ ───────"
  },
  {
   "step": "run-start bottom w=12 h=3",
@@ -456,7 +456,7 @@
  },
  {
   "step": "thinking top w=120 h=0",
-  "value": "── ✳ Computing… thinking · 1s · ↓ 73 tok ───────────────────────────────────────────────────────────────────────────────"
+  "value": "── ✻ Computing… thinking · 1s · ↓ 73 tok ───────────────────────────────────────────────────────────────────────────────"
  },
  {
   "step": "thinking bottom w=120 h=0",
@@ -464,7 +464,7 @@
  },
  {
   "step": "thinking top w=120 h=3",
-  "value": "── ✳ Computing… thinking · 1s · ↓ 73 tok ────────────── ↑ 3 more ───────────────────────────────────────────────────────"
+  "value": "── ✻ Computing… thinking · 1s · ↓ 73 tok ────────────── ↑ 3 more ───────────────────────────────────────────────────────"
  },
  {
   "step": "thinking bottom w=120 h=3",
@@ -472,7 +472,7 @@
  },
  {
   "step": "thinking top w=40 h=0",
-  "value": "── ✳ Computing… 1s · ↓ 73 tok ──────────"
+  "value": "── ✻ Computing… 1s · ↓ 73 tok ──────────"
  },
  {
   "step": "thinking bottom w=40 h=0",
@@ -480,7 +480,7 @@
  },
  {
   "step": "thinking top w=40 h=3",
-  "value": "── ✳ Computing… 1s · ↓ 73 tok ──────────"
+  "value": "── ✻ Computing… 1s · ↓ 73 tok ──────────"
  },
  {
   "step": "thinking bottom w=40 h=3",
@@ -488,7 +488,7 @@
  },
  {
   "step": "thinking top w=30 h=0",
-  "value": "── ✳ Computing… ↓ 73 tok ─────"
+  "value": "── ✻ Computing… ↓ 73 tok ─────"
  },
  {
   "step": "thinking bottom w=30 h=0",
@@ -496,7 +496,7 @@
  },
  {
   "step": "thinking top w=30 h=3",
-  "value": "── ✳ Computing… ↓ 73 tok ─────"
+  "value": "── ✻ Computing… ↓ 73 tok ─────"
  },
  {
   "step": "thinking bottom w=30 h=3",
@@ -504,7 +504,7 @@
  },
  {
   "step": "thinking top w=24 h=0",
-  "value": "── ✳ Computing… ────────"
+  "value": "── ✻ Computing… ────────"
  },
  {
   "step": "thinking bottom w=24 h=0",
@@ -512,7 +512,7 @@
  },
  {
   "step": "thinking top w=24 h=3",
-  "value": "── ✳ Computing… ────────"
+  "value": "── ✻ Computing… ────────"
  },
  {
   "step": "thinking bottom w=24 h=3",
@@ -520,7 +520,7 @@
  },
  {
   "step": "thinking top w=20 h=0",
-  "value": "── ✳ Computing… ────"
+  "value": "── ✻ Computing… ────"
  },
  {
   "step": "thinking bottom w=20 h=0",
@@ -528,7 +528,7 @@
  },
  {
   "step": "thinking top w=20 h=3",
-  "value": "── ✳ Computing… ────"
+  "value": "── ✻ Computing… ────"
  },
  {
   "step": "thinking bottom w=20 h=3",
@@ -536,7 +536,7 @@
  },
  {
   "step": "thinking top w=12 h=0",
-  "value": "────────────"
+  "value": "── ✻ ───────"
  },
  {
   "step": "thinking bottom w=12 h=0",
@@ -544,7 +544,7 @@
  },
  {
   "step": "thinking top w=12 h=3",
-  "value": "────────────"
+  "value": "── ✻ ───────"
  },
  {
   "step": "thinking bottom w=12 h=3",
@@ -559,7 +559,7 @@
  },
  {
   "step": "streaming top w=120 h=0",
-  "value": "── ✽ Computing… 1m 18s · ↓ 9.7k tok ────────────────────────────────────────────────────────────────────────────────────"
+  "value": "── ✻ Computing… 1m 18s · ↓ 9.7k tok ────────────────────────────────────────────────────────────────────────────────────"
  },
  {
   "step": "streaming bottom w=120 h=0",
@@ -567,7 +567,7 @@
  },
  {
   "step": "streaming top w=120 h=3",
-  "value": "── ✽ Computing… 1m 18s · ↓ 9.7k tok ─────────────────── ↑ 3 more ───────────────────────────────────────────────────────"
+  "value": "── ✻ Computing… 1m 18s · ↓ 9.7k tok ─────────────────── ↑ 3 more ───────────────────────────────────────────────────────"
  },
  {
   "step": "streaming bottom w=120 h=3",
@@ -575,7 +575,7 @@
  },
  {
   "step": "streaming top w=40 h=0",
-  "value": "── ✽ Computing… 1m 18s · ↓ 9.7k tok ────"
+  "value": "── ✻ Computing… 1m 18s · ↓ 9.7k tok ────"
  },
  {
   "step": "streaming bottom w=40 h=0",
@@ -583,7 +583,7 @@
  },
  {
   "step": "streaming top w=40 h=3",
-  "value": "── ✽ Computing… 1m 18s · ↓ 9.7k tok ────"
+  "value": "── ✻ Computing… 1m 18s · ↓ 9.7k tok ────"
  },
  {
   "step": "streaming bottom w=40 h=3",
@@ -591,7 +591,7 @@
  },
  {
   "step": "streaming top w=30 h=0",
-  "value": "── ✽ Computing… ↓ 9.7k tok ───"
+  "value": "── ✻ Computing… ↓ 9.7k tok ───"
  },
  {
   "step": "streaming bottom w=30 h=0",
@@ -599,7 +599,7 @@
  },
  {
   "step": "streaming top w=30 h=3",
-  "value": "── ✽ Computing… ↓ 9.7k tok ───"
+  "value": "── ✻ Computing… ↓ 9.7k tok ───"
  },
  {
   "step": "streaming bottom w=30 h=3",
@@ -620,13 +620,37 @@
   ]
  },
  {
+  "step": "parallel tool still running top w=80 h=0",
+  "value": "── ✻ Computing… running tools · 1m 19s · ↓ 10k tok ─────────────────────────────"
+ },
+ {
+  "step": "parallel tool still running bottom w=80 h=0",
+  "value": "────────────────────────────────────────────────────────────────────────────────"
+ },
+ {
+  "step": "tool timers",
+  "value": 1
+ },
+ {
+  "step": "next request top w=80 h=0",
+  "value": "── ✻ Computing… 1m 19s · ↑ 10k tok ─────────────────────────────────────────────"
+ },
+ {
+  "step": "next request bottom w=80 h=0",
+  "value": "────────────────────────────────────────────────────────────────────────────────"
+ },
+ {
+  "step": "next turn timers",
+  "value": 1
+ },
+ {
   "step": "timers after agent_end",
   "value": 0
  },
  {
   "step": "notes",
   "value": [
-   "✻ Cogitated for 1m 18s · 9,000 output tokens — Tea break earned."
+   "✻ Cogitated for 1m 19s · 9,000 output tokens — Tea break earned."
   ]
  },
  {
@@ -656,7 +680,7 @@
  {
   "step": "notes 2",
   "value": [
-   "✻ Cogitated for 1m 18s · 9,000 output tokens — Tea break earned.",
+   "✻ Cogitated for 1m 19s · 9,000 output tokens — Tea break earned.",
    "✻ Interrupted after 3s",
    "✻ Stopped after 3s"
   ]

@@ -41,14 +41,15 @@ test("rules: overflow marker, head fallbacks, plain when too narrow", () => {
 	const r = { width: 40, hidden: 3, base: K.tabColor(0, true), bg: K.BG, p: P };
 	assert.equal(bottomRule(r), "─".repeat(15) + " ↓ 3 more " + "─".repeat(15));
 	assert.equal(overflowSeg(9, 3, "↑", 1, P), undefined); // 10 cols marker can't fit
-	const head = { glyph: "✻", verb: "Crunching…", verbCols: 10, labels: [{ id: "thinking" as const, text: "thinking" }, { id: "elapsed" as const, text: "18s" }, { id: "tokens" as const, text: "↓ 54 tok" }] };
+	const head = { glyph: "✻", verb: "Crunching…", verbCols: 10, labels: [{ id: "state" as const, text: "thinking" }, { id: "elapsed" as const, text: "18s" }, { id: "tokens" as const, text: "↓ 54 tok" }] };
 	assert.equal(topRule({ ...r, hidden: 0 }, head), "── ✻ Crunching… 18s · ↓ 54 tok " + "─".repeat(9)); // "thinking" dropped first
 	assert.equal(topRule({ ...r, width: 60, hidden: 3 }, head), "── ✻ Crunching… thinking · 18s · ↓ 54 tok " + "─".repeat(18)); // marker would collide → hidden
 	assert.equal(headSeg(32, head, P)?.text, " ✻ Crunching… 18s · ↓ 54 tok "); // 2 lead + 29 + 1 dash
 	assert.equal(headSeg(31, head, P)?.text, " ✻ Crunching… ↓ 54 tok ");
 	assert.equal(headSeg(25, head, P)?.text, " ✻ Crunching… ");
 	assert.equal(headSeg(17, head, P)?.text, " ✻ Crunching… ");
-	assert.equal(topRule({ ...r, width: 12, hidden: 0 }, head), "─".repeat(12));
+	assert.equal(topRule({ ...r, width: 12, hidden: 0 }, head), "── ✻ ───────");
+	assert.equal(topRule({ ...r, width: 5, hidden: 0 }, head), "─────");
 	assert.equal(topRule({ ...r, width: 0, hidden: 0 }), "");
 });
 
@@ -66,10 +67,10 @@ test("spinner: labels, easing, head in none mode, done message", () => {
 	run.responseLen = 400;
 	easeShown(run);
 	assert.equal(run.shownLen, 48); // ceil(400 * 0.12)
-	run.requesting = false; run.thinking = true;
+	run.phase = "thinking";
 	assert.deepEqual(runLabels(run, 18_400).map((l) => l.text), ["thinking", "18s", "↓ 12 tok"]);
 	const h = spinnerHead(run, 360, P, false);
-	assert.equal(h.glyph + h.verb, "✻Crunching…"); // 360ms / 120ms → glyph 3
+	assert.equal(h.glyph + h.verb, "✻Crunching…");
 	assert.equal(doneMessage("aborted", 3_500, 0), "✻ Interrupted after 3s");
 	assert.equal(doneMessage("stop", 74_000, 9000, (a) => a[0]), "✻ Baked for 1m 14s · 9,000 output tokens — Fresh out of the oven.");
 });

@@ -1,9 +1,8 @@
 /**
  * Look-preservation test: tests/harness.ts drives index.ts through fixed scenarios in every
- * colour mode; output must match tests/golden/<mode>.json byte for byte. The golden files were
- * captured from the pre-redesign monolith (commit 6233530). To regenerate from the baseline:
- *   mkdir -p .cmp/old && git show 6233530:index.ts > .cmp/old/index.ts && git show 6233530:color.ts > .cmp/old/color.ts
- *   for m in motion truecolor 256 16 none; do node tests/harness.ts .cmp/old/index.ts $m tests/golden/$m.json; done
+ * colour mode; output must match tests/golden/<mode>.json byte for byte. To regenerate
+ * snapshots after an intentional output change, run from extensions/tabline:
+ *   for m in motion truecolor 256 16 none; do TABLINE_THEME=dark node tests/harness.ts index.ts "$m" "tests/golden/$m.json"; done
  */
 
 import assert from "node:assert/strict";

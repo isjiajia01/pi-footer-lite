@@ -6,6 +6,8 @@
 import * as K from "./color.ts";
 import type { Stats } from "./stats.ts";
 
+export type RunPhase = "requesting" | "thinking" | "responding" | "tool-input" | "tools";
+
 export interface RunState {
 	active: boolean;
 	verb: string;
@@ -14,9 +16,10 @@ export interface RunState {
 	colStart: number[];
 	textCols: number;
 	start: number;
-	thinking: boolean;
-	/** True until the first response delta: arrow shows ↑ (sending) instead of ↓. */
-	requesting: boolean;
+	phase: RunPhase;
+	phaseStartedAt: number;
+	thought?: { duration: number; endedAt: number };
+	activeTools: Set<string>;
 	/** Streamed characters received / currently shown (shown eases toward received). */
 	responseLen: number;
 	shownLen: number;
@@ -42,7 +45,7 @@ export const S = {
 	streamStart: undefined as number | undefined,
 	run: {
 		active: false, verb: "", text: "", colStart: [], textCols: 0, start: 0,
-		thinking: false, requesting: true, responseLen: 0, shownLen: 0, out: 0,
+		phase: "requesting", phaseStartedAt: 0, activeTools: new Set(), responseLen: 0, shownLen: 0, out: 0,
 	} as RunState,
 };
 

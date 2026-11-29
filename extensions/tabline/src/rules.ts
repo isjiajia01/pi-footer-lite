@@ -32,22 +32,26 @@ export function overflowSeg(W: number, count: number, arrow: "↑" | "↓", minC
 }
 
 /**
- * Label fallbacks, widest first: all labels → without "thinking" → last label only → none.
- * The first candidate that leaves ≥1 trailing dash wins.
+ * Shed the state, then duration, then tokens as the rule narrows. Keep the glyph
+ * when the verb cannot fit, with room for at least one trailing dash.
  */
 export function headSeg(W: number, head: SpinnerHead, p: Painter): Seg | undefined {
 	const lead = Math.min(K.LEAD, W);
 	const glyphHead = ` ${head.glyph} ${head.verb}`;
 	const headW = 3 + head.verbCols; // " g " + verb
 	const all = head.labels;
-	const candidates = [all, all.filter((l) => l.id !== "thinking"), all.slice(-1), []];
+	const candidates = [all, all.filter((l) => l.id !== "state"), all.slice(-1), []];
 	for (const cand of candidates) {
 		const label = cand.map((l) => l.text).join(" · ");
 		const lw = visibleWidth(label);
 		const w = headW + (lw ? 1 + lw : 0) + 1;
-		if (lead + w + 1 <= W) return { col: lead, text: glyphHead + (lw ? " " + p.tone("label", label) : "") + " ", width: w };
+		if (lead + w + 1 > W) continue;
+		const painted = cand.some(l => l.color)
+			? cand.map(l => l.color ? p.color(l.color, l.text) : p.tone("label", l.text)).join(p.tone("label", " · "))
+			: p.tone("label", label);
+		return { col: lead, text: glyphHead + (lw ? " " + painted : "") + " ", width: w };
 	}
-	return undefined; // too narrow: plain rule
+	return lead + 4 <= W ? { col: lead, text: ` ${head.glyph} `, width: 3 } : undefined;
 }
 
 export function topRule(r: RuleInput, head?: SpinnerHead): string {

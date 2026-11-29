@@ -3,7 +3,7 @@ import { afterEach, test } from "node:test";
 import * as K from "../src/color.ts";
 import { makePainter } from "../src/paint.ts";
 import { headSeg } from "../src/rules.ts";
-import { resetRun, spinnerHead } from "../src/spinner.ts";
+import { beginTurn, onStreamEvent, onToolExecution, resetRun, runLabels, spinnerHead } from "../src/spinner.ts";
 import { S } from "../src/state.ts";
 
 const bg: K.RGB = [250, 247, 242];
@@ -50,12 +50,13 @@ for (const mode of ["truecolor", "256", "16"] as const) {
   spinnerHead(S.run, 50, p, true);
   K.applyTheme(bg);
   let min = Infinity;
-  for (const requesting of [true, false]) for (const thinking of [true, false]) {
-   S.run.requesting = requesting; S.run.thinking = thinking;
-   for (const now of times()) {
+  for (const phase of ["requesting", "thinking", "responding", "tools"] as const) {
+   S.run.phase = phase;
+   for (const offset of times()) {
+    const now = offset + (phase === "thinking" ? 3000 : 0);
     const head = spinnerHead(S.run, now, p, true);
     const text = headSeg(160, head, p)!.text;
-    assert.ok(text.includes(`${requesting ? "↑" : "↓"} 54 tok`));
+    assert.ok(text.includes(`${phase === "requesting" ? "↑" : "↓"} 54 tok`));
     min = Math.min(min, minimumContrast(text, mode));
    }
   }
@@ -63,6 +64,51 @@ for (const mode of ["truecolor", "256", "16"] as const) {
   assert.ok(min >= 4.5, `minimum shimmer contrast ${min.toFixed(3)}:1`);
  });
 }
+
+test("a tool turn preserves the count, waits for all tool IDs and resets the request phase", () => {
+ const run = { ...S.run };
+ resetRun(run, "Crunching", 0);
+ assert.equal(runLabels(run, 8000)[0].text, "waiting");
+ onStreamEvent(run, { type: "thinking_delta", delta: "a".repeat(216) }, 8100);
+ run.shownLen = run.responseLen;
+ const p = makePainter("truecolor");
+ const thinking = (now: number) => spinnerHead(run, now, p, true).labels[0];
+ assert.equal(thinking(11099).color, undefined);
+ assert.notDeepEqual(thinking(11100).color, thinking(12100).color);
+ onStreamEvent(run, { type: "text_start" }, 12100);
+ assert.equal(runLabels(run, 12101)[0].text, "thought for 4s");
+ assert.ok(!runLabels(run, 15600).some(label => label.id === "state"));
+ onStreamEvent(run, { type: "toolcall_start" }, 15600);
+ assert.equal(run.phase, "tool-input");
+ onToolExecution(run, "a", true, 15700);
+ onToolExecution(run, "a", true, 15710);
+ onToolExecution(run, "b", true, 15800);
+ onToolExecution(run, "other", false, 15820);
+ onToolExecution(run, "a", false, 15830);
+ assert.equal(runLabels(run, 24500)[0].text, "running tools");
+ const animated = (now: number) => spinnerHead(run, now, p, true).verb;
+ assert.notEqual(animated(15700), animated(16700));
+ const still = (now: number) => spinnerHead(run, now, p, false);
+ assert.equal(still(15700).verb, still(16700).verb);
+ assert.equal(still(15700).glyph, still(16700).glyph);
+ onToolExecution(run, "b", false, 24510);
+ assert.equal(run.phase, "responding");
+ beginTurn(run, 24520);
+ assert.deepEqual(runLabels(run, 24520).map(label => label.text), ["24s", "↑ 54 tok"]);
+});
+
+test("request and response sweep in opposite directions at the same phase offsets", () => {
+ const run = { ...S.run };
+ resetRun(run, "Crunching", 0);
+ const p = makePainter("truecolor");
+ const request = spinnerHead(run, 700, p, true).verb;
+ onStreamEvent(run, { type: "text_start" }, 2000);
+ assert.equal(spinnerHead(run, 3300, p, true).verb, request);
+ assert.notEqual(spinnerHead(run, 2700, p, true).verb, request);
+ const narrow = headSeg(12, spinnerHead(run, 3300, p, false), p)!;
+ assert.equal(narrow.width, 3);
+ assert.equal(narrow.text.replace(/\x1b\[[\d;]+m/g, ""), " ✻ ");
+});
 
 test("shimmer dark → light → dark restores every sampled dark frame exactly", () => {
  K.applyTheme(K.BG);

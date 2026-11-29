@@ -20,7 +20,7 @@ import { attachBorders, detachBorders, tabEditorFactory } from "./src/editor.ts"
 import { footerFactory } from "./src/footer.ts";
 import { probeMagpieRoute, stopMagpieProbe } from "./src/magpie.ts";
 import { paint } from "./src/paint.ts";
-import { doneMessage, onStreamEvent, startRun, stopRun } from "./src/spinner.ts";
+import { beginTurn, doneMessage, onStreamEvent, onToolExecution, startRun, stopRun } from "./src/spinner.ts";
 import { redraw, S } from "./src/state.ts";
 import { addMessage, type Msg } from "./src/stats.ts";
 import { resolveTab, unregisterTab } from "./src/tab.ts";
@@ -93,11 +93,20 @@ export default function tabline(pi: ExtensionAPI) {
 		if (S.enabled && ctx.mode === "tui" && attachBorders() && !S.run.active) startRun(ctx.ui);
 	};
 	pi.on("agent_start", beginRun);
-	pi.on("turn_start", beginRun);
+	pi.on("turn_start", (event, ctx) => {
+		beginRun(event, ctx);
+		if (S.run.active) beginTurn(S.run, Date.now());
+	});
+	pi.on("tool_execution_start", (event) => {
+		if (S.run.active) onToolExecution(S.run, event.toolCallId, true, Date.now());
+	});
+	pi.on("tool_execution_end", (event) => {
+		if (S.run.active) onToolExecution(S.run, event.toolCallId, false, Date.now());
+	});
 	pi.on("message_start", () => { S.streamStart = undefined; });
 	pi.on("message_update", (event: any) => {
 		S.streamStart ??= Date.now();
-		if (S.run.active) onStreamEvent(S.run, event.assistantMessageEvent);
+		if (S.run.active) onStreamEvent(S.run, event.assistantMessageEvent, Date.now());
 	});
 	pi.on("message_end", (e: any, ctx: any) => {
 		const m = e?.message as Msg | undefined;

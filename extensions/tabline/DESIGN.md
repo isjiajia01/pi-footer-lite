@@ -78,7 +78,7 @@ Rules: `renderTop` / `renderBottom` (editor.ts) → `topRule` / `bottomRule` (ru
 `{width, hidden, base: tabColor(), bg: S.bg, p: paint}`. The fallbacks are:
 - tabline off → pi's own border;
 - idle while another extension's editor shows its embedded working indicator → that border;
-- too narrow for the spinner text → a plain rule.
+- too narrow for the verb → spinner glyph only, then a plain rule at widths below six columns.
 
 Editor ownership: if no extension has set an editor component, we install `TabEditor`.
 Otherwise we find the single mounted editor by duck typing and patch its two border methods
@@ -110,6 +110,10 @@ red on disconnect/offline/error/fail/closed/lost, and pulsing amber on waiting/p
 - No timers while idle/focused **and no segment reports `live`**. The footer and rules render
   only when pi asks. A waiting relay can keep its pulse interval alive while the agent is idle.
 - While the agent runs it owns one `setInterval` (`spinner.ts`): 55ms with motion, 120ms without.
+  Each `turn_start` begins a request phase and preserves the run-wide elapsed and token estimates.
+  Stream events move it into thinking, response, or tool input. Actual tool call IDs drive the tool
+  indicator until the last call ends. The same clock drives the sweep, tool pulse, thinking glow,
+  and temporary thinking-duration label. Reduced motion uses a static glyph.
   pi's own loader is hidden with `setWorkingIndicator({frames: []})` so its timer stops as well.
 - Additional timers can coexist: focus fade (16ms ticks for 140ms, then it stops itself) and
   pulse (80ms, while a segment is `live`, potentially indefinitely). Both are in `animate.ts`

@@ -10,9 +10,10 @@
 
 import { visibleWidth } from "@earendil-works/pi-tui";
 import * as K from "./color.ts";
+import { wave } from "./animate.ts";
 import { fmtDur, kfmt } from "./format.ts";
 import { paint, term, type Painter } from "./paint.ts";
-import { redraw, S, type RunState } from "./state.ts";
+import { redraw, S, type RunPhase, type RunState } from "./state.ts";
 
 export const VERBS = [
 	"Scampering", "Brewing", "Crafting", "Pondering", "Tinkering", "Analyzing", "Architecting", "Baking", "Building", "Calculating",
@@ -28,14 +29,16 @@ export const GLYPHS = ["·", "✢", "✳", "✻", "✽", "✻", "✳", "✢"];
 export const GLYPH_INTERVAL = 120;
 const SHIMMER_PERIOD = 2000;
 const SIGMA = 2.5;
-const PEAK = 1;
+const THINKING_GLOW_DELAY = 3000;
+const THOUGHT_DURATION = 3500;
+const WAITING_DELAY = 8000;
 export const FRAME_MS = term.motion ? 55 : GLYPH_INTERVAL; // ~18fps
 
 const pick = <X,>(a: X[]) => a[Math.floor(Math.random() * a.length)];
 // Like Painter's escapes, shimmer endpoints follow the palette revision. Convert
 // only on the first animated frame after a theme change, never per glyph/frame.
 let shimmerRevision = -1;
-let brandLab: K.Lab, highlightLab: K.Lab;
+let brandLab: K.Lab, highlightLab: K.Lab, labelLab: K.Lab, secondaryLab: K.Lab;
 
 let runTimer: ReturnType<typeof setInterval> | undefined;
 let indicatorUi: any;
@@ -50,7 +53,8 @@ export function resetRun(run: RunState, verb: string, now: number): void {
 	for (const ch of run.text) { run.colStart.push(c); c += Math.max(1, visibleWidth(ch)); }
 	run.textCols = c;
 	run.start = now;
-	run.thinking = false; run.requesting = true;
+	run.activeTools = new Set();
+	beginTurn(run, now);
 	run.responseLen = 0; run.shownLen = 0; run.out = 0;
 }
 
@@ -78,60 +82,107 @@ export function stopRun(): void {
 	indicatorUi = undefined;
 }
 
-/** Map an assistantMessageEvent onto run flags/counters. */
-export function onStreamEvent(run: RunState, evt: { type?: string; delta?: unknown }): void {
-	switch (evt?.type) {
-		case "thinking_start": run.thinking = true; run.requesting = false; break;
-		case "thinking_end": run.thinking = false; break;
-		case "thinking_delta":
-		case "text_delta":
-		case "toolcall_delta":
-			if (evt.type === "text_delta") run.thinking = false;
-			run.requesting = false;
-			if (typeof evt.delta === "string") run.responseLen += evt.delta.length;
-			break;
-		case "text_start":
-		case "toolcall_start": run.requesting = false; break;
+export function beginTurn(run: RunState, now: number): void {
+	run.activeTools.clear();
+	run.thought = undefined;
+	run.phase = "requesting";
+	run.phaseStartedAt = now;
+}
+
+function setPhase(run: RunState, phase: RunPhase, now: number): void {
+	if (run.phase === phase) return;
+	if (run.phase === "thinking") {
+		const duration = now - run.phaseStartedAt;
+		if (duration >= THINKING_GLOW_DELAY) run.thought = { duration, endedAt: now };
+	} else if (phase === "thinking") run.thought = undefined;
+	run.phase = phase;
+	run.phaseStartedAt = now;
+}
+
+/** Tool IDs keep the tool animation active until every overlapping call has finished. */
+export function onToolExecution(run: RunState, id: string, running: boolean, now: number): void {
+	if (running) {
+		run.activeTools.add(id);
+		setPhase(run, "tools", now);
+	} else if (run.activeTools.delete(id) && run.activeTools.size === 0) {
+		setPhase(run, "responding", now);
 	}
 }
 
-/** What the top rule shows while running. `labels` are in drop order: thinking, duration, tokens. */
+export function onStreamEvent(run: RunState, evt: { type?: string; delta?: unknown }, now: number): void {
+	if (!evt) return;
+	const type = evt.type;
+	if ((type === "thinking_delta" || type === "text_delta" || type === "toolcall_delta") && typeof evt.delta === "string") {
+		run.responseLen += evt.delta.length;
+	}
+	if (run.activeTools.size) return;
+	switch (type) {
+		case "thinking_start":
+		case "thinking_delta": setPhase(run, "thinking", now); break;
+		case "thinking_end":
+		case "text_start":
+		case "text_delta": setPhase(run, "responding", now); break;
+		case "toolcall_start":
+		case "toolcall_delta": setPhase(run, "tool-input", now); break;
+	}
+}
+
+/** Visible spinner and optional state, duration, and token labels. */
 export interface SpinnerHead {
 	glyph: string;
 	verb: string;
 	/** Visible columns of `verb` (escapes excluded). */
 	verbCols: number;
-	labels: { id: "thinking" | "elapsed" | "tokens"; text: string }[];
+	labels: { id: "state" | "elapsed" | "tokens"; text: string; color?: K.C }[];
 }
 
 /** Uncolored labels for a run at `now` (pure). Tokens ≈ shown chars / 4. */
 export function runLabels(run: RunState, now: number): SpinnerHead["labels"] {
 	const labels: SpinnerHead["labels"] = [];
 	const elapsed = now - run.start;
-	if (run.thinking) labels.push({ id: "thinking", text: "thinking" });
+	const inPhase = now - run.phaseStartedAt;
+	if (run.phase === "thinking") labels.push({ id: "state", text: "thinking" });
+	else if (run.phase === "tools") labels.push({ id: "state", text: "running tools" });
+	else if (run.phase === "requesting" && inPhase >= WAITING_DELAY) labels.push({ id: "state", text: "waiting" });
+	else if (run.thought && now - run.thought.endedAt < THOUGHT_DURATION) {
+		labels.push({ id: "state", text: `thought for ${fmtDur(run.thought.duration)}`});
+	}
 	if (elapsed > 1000) labels.push({ id: "elapsed", text: fmtDur(elapsed) });
 	const tokens = Math.round(run.shownLen / 4);
-	if (tokens > 0) labels.push({ id: "tokens", text: `${run.requesting ? "↑" : "↓"} ${kfmt(tokens)} tok` });
+	if (tokens > 0) labels.push({ id: "tokens", text: `${run.phase === "requesting" ? "↑" : "↓"} ${kfmt(tokens)} tok` });
 	return labels;
 }
 
 export function spinnerHead(run: RunState, now: number, p: Painter = paint, motion = term.motion): SpinnerHead {
-	const t = now - run.start;
-	const gi = Math.floor(t / GLYPH_INTERVAL) % GLYPHS.length;
+	const animate = motion && p.mode === "truecolor";
+	const elapsed = Math.max(0, now - run.start);
+	const glyph = animate ? GLYPHS[Math.floor(elapsed / GLYPH_INTERVAL) % GLYPHS.length] : "✻";
 	const labels = runLabels(run, now);
-	if (!motion || p.mode !== "truecolor") {
-		return { glyph: p.tone("brand", GLYPHS[gi]), verb: p.tone("brand", run.text), verbCols: run.textCols, labels };
+	if (!animate) {
+		return { glyph: p.tone("brand", glyph), verb: p.tone("brand", run.text), verbCols: run.textCols, labels };
 	}
 	if (shimmerRevision !== K.themeRevision) {
 		brandLab = K.srgbToOklab(K.TOKEN.brand.rgb);
 		highlightLab = K.srgbToOklab(K.TOKEN.brandHighlight.rgb);
+		labelLab = K.srgbToOklab(K.TOKEN.label.rgb);
+		secondaryLab = K.srgbToOklab(K.TOKEN.secondary.rgb);
 		shimmerRevision = K.themeRevision;
 	}
 	const n = run.textCols;
 	const pad = 2 * SIGMA;
-	const x = -pad + (n - 1 + 2 * pad) * ((t % SHIMMER_PERIOD) / SHIMMER_PERIOD);
-	const intensity = (col: number) => PEAK * Math.exp(-0.5 * ((col - x) / SIGMA) ** 2);
+	const inPhase = Math.max(0, now - run.phaseStartedAt);
+	const position = (inPhase % SHIMMER_PERIOD) / SHIMMER_PERIOD;
+	const progress = run.phase === "requesting" ? position : 1 - position;
+	const x = -pad + (n - 1 + 2 * pad) * progress;
+	const intensity = (col: number) => Math.exp(-0.5 * ((col - x) / SIGMA) ** 2);
 	const seqOf = (k: number) => (k < 0.02 ? p.seq("brand") : K.fgSeq({ rgb: K.mixLab(brandLab, highlightLab, k), a16: 33 }, p.mode));
+	if (run.phase === "thinking" && inPhase >= THINKING_GLOW_DELAY) {
+		labels[0].color = { rgb: K.mixLab(labelLab, secondaryLab, wave(inPhase - THINKING_GLOW_DELAY - 500, 2000)), a16: K.TOKEN.label.a16 };
+	}
+	if (run.phase === "tools") {
+		const color = seqOf(0.55 * wave(inPhase - 500, 2000));
+		return { glyph: color + glyph + K.RESET_FG, verb: color + run.text + K.RESET_FG, verbCols: n, labels };
+	}
 	let verb = "", last = "", i = 0;
 	for (const ch of run.text) {
 		const s = seqOf(intensity(run.colStart[i++]));
@@ -139,7 +190,7 @@ export function spinnerHead(run: RunState, now: number, p: Painter = paint, moti
 		verb += ch;
 	}
 	verb += K.RESET_FG;
-	return { glyph: seqOf(0.5 * intensity(0)) + GLYPHS[gi] + K.RESET_FG, verb, verbCols: run.textCols, labels };
+	return { glyph: seqOf(0.5 * intensity(0)) + glyph + K.RESET_FG, verb, verbCols: run.textCols, labels };
 }
 
 /** Completion notice text (uncolored). `stopReason` of the last assistant message decides the wording. */
