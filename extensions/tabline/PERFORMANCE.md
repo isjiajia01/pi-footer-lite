@@ -85,8 +85,8 @@ zero transcript visits over 1,000 steady-state attachments and verifies that the
 is discovered. A synthetic editor attachment benchmark with 2,000 transcript components measured
 68.0 µs before and 0.061 µs after, using median time per attachment over seven batches of 1,000.
 Footer disposal clears its status pulse and unsubscribes its background listener.
-The three spinner sequences are fixed arrays selected once per run. A frame indexes the selected
-sequence at the existing glyph cadence.
+The three spinner sequences are fixed 12-frame arrays selected once per run. A frame indexes the
+selected sequence at the existing 120 ms glyph cadence.
 
 ## Audit and changes rejected
 

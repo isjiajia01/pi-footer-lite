@@ -28,11 +28,14 @@ export const VERBS = [
 ];
 export const DONE = ["Baked", "Brewed", "Churned", "Cogitated", "Cooked", "Crunched", "Percolated", "Pondered", "Sautéed", "Scampered", "Tinkered", "Worked"];
 export const QUIPS = ["Fresh out of the oven.", "Nailed it. Probably.", "Tea break earned.", "Another one for the books.", "No bugs were harmed.", "That went smoothly.", "Stretch your legs!", "Ready for the next quest."];
-export const GLYPH_SEQUENCES = [
-	["·", "✢", "✳", "✻", "✽", "✻", "✳", "✢"],
-	["·", "✦", "✧", "✶", "✷", "✶", "✧", "✦"],
-	["·", "✴", "✵", "✹", "✺", "✹", "✵", "✴"],
-];
+/**
+ * Claude Code's working indicator ladder: six dingbats of growing ink, ping-ponged into a
+ * 12-frame breath (Spinner/utils.ts builds the same string with forward + reverse). The third
+ * slot is the one glyph upstream swaps per platform and per release: ✱ after the width fix,
+ * ✳ in releases up to 2.1.143, * on non-darwin and older builds.
+ */
+const breath = (third: string) => ["·", "✢", third, "✶", "✻", "✽", "✽", "✻", "✶", third, "✢", "·"];
+export const GLYPH_SEQUENCES = [breath("✱"), breath("✳"), breath("*")];
 
 export const GLYPH_INTERVAL = 120;
 const SHIMMER_PERIOD = 2000;
