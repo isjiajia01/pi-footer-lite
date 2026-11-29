@@ -16,11 +16,15 @@ import { paint, term, type Painter } from "./paint.ts";
 import { redraw, S, type RunPhase, type RunState } from "./state.ts";
 
 export const VERBS = [
-	"Scampering", "Brewing", "Crafting", "Pondering", "Tinkering", "Analyzing", "Architecting", "Baking", "Building", "Calculating",
-	"Cerebrating", "Churning", "Cogitating", "Composing", "Computing", "Concocting", "Conjuring", "Cooking", "Crunching", "Deciphering",
-	"Discombobulating", "Doodling", "Elucidating", "Fermenting", "Finagling", "Flibbertigibbeting", "Forging", "Frolicking", "Gallivanting",
-	"Generating", "Hatching", "Herding", "Ideating", "Incubating", "Mulling", "Musing", "Noodling", "Percolating", "Puzzling", "Ruminating",
-	"Simmering", "Spelunking", "Synthesizing", "Wandering", "Whirring", "Wibbling", "Wrangling", "Zigzagging",
+	"Scampering", "Brewing", "Crafting", "Pondering", "Tinkering", "Analyzing", "Architecting", "Assembling", "Baking", "Balancing",
+	"Beavering", "Blueprinting", "Boiling", "Braiding", "Buffing", "Building", "Calculating", "Cerebrating", "Chiseling", "Churning",
+	"Clinking", "Cobbling", "Cogitating", "Composing", "Computing", "Concocting", "Conjuring", "Cooking", "Crunching", "Deciphering",
+	"Distilling", "Discombobulating", "Doodling", "Elucidating", "Fermenting", "Fiddling", "Finagling", "Flibbertigibbeting", "Fluttering",
+	"Foraging", "Forging", "Frolicking", "Frosting", "Gallivanting", "Generating", "Glimmering", "Hatching", "Herding", "Humming",
+	"Ideating", "Incubating", "Juggling", "Kneading", "Laminating", "Marbling", "Muddling", "Mulling", "Musing", "Noodling",
+	"Percolating", "Pickling", "Pinwheeling", "Puzzling", "Quilting", "Ricocheting", "Ruminating", "Scooting", "Scribbling", "Sifting",
+	"Simmering", "Sketching", "Spelunking", "Spinning", "Synthesizing", "Untangling", "Wandering", "Whirring", "Wibbling", "Whittling",
+	"Wrangling", "Zigzagging",
 ];
 export const DONE = ["Baked", "Brewed", "Churned", "Cogitated", "Cooked", "Crunched", "Percolated", "Pondered", "Sautéed", "Scampered", "Tinkered", "Worked"];
 export const QUIPS = ["Fresh out of the oven.", "Nailed it. Probably.", "Tea break earned.", "Another one for the books.", "No bugs were harmed.", "That went smoothly.", "Stretch your legs!", "Ready for the next quest."];
