@@ -24,7 +24,7 @@ import { doneMessage, onStreamEvent, startRun, stopRun } from "./src/spinner.ts"
 import { redraw, S } from "./src/state.ts";
 import { addMessage, type Msg } from "./src/stats.ts";
 import { resolveTab, unregisterTab } from "./src/tab.ts";
-import { startFocusReporting, stopFocusReporting } from "./src/terminal.ts";
+import { startFocusReporting, stopBackgroundTracking, stopFocusReporting } from "./src/terminal.ts";
 
 export default function tabline(pi: ExtensionAPI) {
 	/** The editor factory we installed (only when no other extension owned the editor). */
@@ -35,6 +35,7 @@ export default function tabline(pi: ExtensionAPI) {
 
 	const detach = (ctx?: any) => {
 		stopFocusReporting();
+		stopBackgroundTracking();
 		pulse(false);
 		detachBorders();
 		if (ctx && ownFactory && ctx.ui.getEditorComponent?.() === ownFactory) ctx.ui.setEditorComponent(undefined);

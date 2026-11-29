@@ -1,6 +1,6 @@
 /**
  * Terminal I/O beyond rendering: focus reporting (DECSET 1004 → `ESC[I` / `ESC[O`) and the
- * automatic system appearance and the one-shot OSC 11 query for rule fades. No polling.
+ * automatic system appearance and OSC 11 background tracking for rule fades. No polling.
  */
 
 import { setFocus, stopFocus } from "./animate.ts";
@@ -29,32 +29,41 @@ export function systemIsLight(
 
 /** Initial attach remains synchronous to avoid flashing the wrong palette on the first frame. */
 const isUniversal = () => (process.env.TABLINE_THEME ?? "universal") === "universal";
+const lightBg: K.RGB = [250, 247, 242];
+let lastLight: boolean | undefined;
+let backgroundKnown = false;
+
+function syncTabColors(): void {
+	S.tab.active = K.tabColor(S.tab.index, true);
+	S.tab.dim = K.tabColor(S.tab.index, false);
+}
 
 function applyUniversalTheme(): void {
 	lastLight = undefined;
-	K.applyUniversal();
-	S.tab.active = K.tabColor(S.tab.index, true);
-	S.tab.dim = K.tabColor(S.tab.index, false);
-	queueMicrotask(redraw);
+	K.applyUniversal(K.isLightBg(S.bg));
+	syncTabColors();
 }
 
 export function syncTheme(): void {
 	focusProbe.cancel();
-	if (isUniversal()) return applyUniversalTheme();
-	applyAppearance(systemIsLight());
+	if (isUniversal()) {
+		S.bg = K.guessBgFromEnv() ?? K.BG;
+		applyUniversalTheme();
+	} else {
+		applyAppearance(systemIsLight());
+	}
+	queueMicrotask(redraw);
 }
 
 function applyAppearance(light: boolean): void {
-	if (light === lastLight) return;
 	lastLight = light;
-	S.bg = light ? [250, 247, 242] : K.BG;
-	K.applyTheme(S.bg);
-	// resolveTab ran before footer attach: refresh its cached focus endpoints too.
-	S.tab.active = K.tabColor(S.tab.index, true);
-	S.tab.dim = K.tabColor(S.tab.index, false);
-	queueMicrotask(redraw);
+	const fallback = light ? lightBg : K.BG;
+	if (!backgroundKnown) S.bg = fallback;
+	const revision = K.themeRevision;
+	K.applyTheme(fallback);
+	syncTabColors();
+	if (K.themeRevision !== revision) queueMicrotask(redraw);
 }
-let lastLight: boolean | undefined;
 
 const focusProbe = appearanceProbe(
 	() => new Promise<string>((resolve, reject) => execFile("defaults", ["read", "-g"],
@@ -65,7 +74,7 @@ const focusProbe = appearanceProbe(
 
 /** Focus-in must not block terminal input on a preferences subprocess (~14ms here). */
 export function refreshTheme(): void {
-	if (isUniversal()) { focusProbe.cancel(); return applyUniversalTheme(); }
+	if (isUniversal()) { focusProbe.cancel(); return; }
 	if (process.platform !== "darwin" || (process.env.TABLINE_THEME ?? "dark") !== "auto") {
 		focusProbe.cancel();
 		applyAppearance(systemIsLight());
@@ -100,16 +109,42 @@ export function stopFocusReporting(): void {
 	S.focusP = 1;
 }
 
-/** Ask pi for the real terminal background (≤100ms); keep the token fallback on no/odd reply. */
-export function queryBackground(tui: any): void {
-	try {
-		void Promise.resolve(tui?.queryTerminalColors?.({ timeoutMs: 100 })).then((c: any) => {
-			const b = c?.background;
-			if (b && [b.r, b.g, b.b].every((v: any) => typeof v === "number")) {
-				const s = Math.max(b.r, b.g, b.b) > 255 ? 257 : 1; // tolerate 16-bit replies
-				S.bg = [Math.round(b.r / s), Math.round(b.g / s), Math.round(b.b / s)];
-				redraw();
-			}
-		}).catch(() => {});
-	} catch {}
+let unsubscribeScheme: (() => void) | undefined;
+let backgroundQuery = 0;
+
+function updateBackground(bg: K.RGB): void {
+	backgroundKnown = true;
+	if (bg.every((channel, i) => channel === S.bg[i])) return;
+	S.bg = bg;
+	if (isUniversal()) applyUniversalTheme();
+	redraw();
+}
+
+export function stopBackgroundTracking(): void {
+	unsubscribeScheme?.();
+	unsubscribeScheme = undefined;
+	backgroundQuery++;
+	backgroundKnown = false;
+}
+
+/** Track OSC 11 through pi, including late replies and terminal appearance changes. */
+export function startBackgroundTracking(tui: any): void {
+	const query = () => {
+		const id = ++backgroundQuery;
+		const receive = (colors: any) => {
+			if (id !== backgroundQuery) return;
+			const b = colors?.background;
+			if (!b || ![b.r, b.g, b.b].every(Number.isFinite)) return;
+			const scale = Math.max(b.r, b.g, b.b) > 255 ? 257 : 1;
+			updateBackground([Math.round(b.r / scale), Math.round(b.g / scale), Math.round(b.b / scale)]);
+		};
+		try {
+			void Promise.resolve(tui?.queryTerminalColors?.({ timeoutMs: 100, onLateReply: receive })).then(receive).catch(() => {});
+		} catch {}
+	};
+	unsubscribeScheme = tui?.onTerminalColorSchemeChange?.((scheme: "light" | "dark") => {
+		if (K.isLightBg(S.bg) !== (scheme === "light")) updateBackground(scheme === "light" ? lightBg : K.BG);
+		query();
+	});
+	query();
 }

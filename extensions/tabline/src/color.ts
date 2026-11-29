@@ -289,16 +289,19 @@ const DARK_A16 = Object.fromEntries(Object.entries(TOKEN).map(([k, v]) => [k, v.
 /**
  * Universal palette: one set of mid-lightness tokens (OKLCH L≈0.56-0.66) that keeps >=3:1
  * contrast on both dark (L≈0.19) and light (≈#FAF7F2) backgrounds; primary text follows the
- * terminal's own default foreground. No background detection needed.
+ * terminal's own default foreground. Only the spinner colors adapt to the background.
  */
+const lightBrand = oklchToSrgb(0.38, 0.12, 45);
+const lightBrandHighlight = oklchToSrgb(0.50, 0.12, 50);
 let universal = false;
-export function applyUniversal(): void {
-	if (universal) return;
-	universal = true; lightTheme = false; themeRevision++;
+export function applyUniversal(light = false): void {
+	if (universal && light === lightTheme) return;
+	universal = true; lightTheme = light; themeRevision++;
 	const set = (k: keyof typeof TOKEN, rgb: RGB) => { (TOKEN[k] as C).rgb = rgb; };
 	set("primary", N(0.62)); (TOKEN.primary as C).def = true;
 	set("secondary", N(0.6)); set("label", N(0.56)); set("separator", N(0.56)); set("ruleNeutral", N(0.58));
-	set("brand", oklchToSrgb(0.64, 0.13, 45)); set("brandHighlight", oklchToSrgb(0.74, 0.11, 50));
+	set("brand", light ? lightBrand : oklchToSrgb(0.64, 0.13, 45));
+	set("brandHighlight", light ? lightBrandHighlight : oklchToSrgb(0.80, 0.10, 50));
 	set("ok", oklchToSrgb(0.62, 0.14, 155)); set("warn", oklchToSrgb(0.66, 0.13, 75));
 	set("error", oklchToSrgb(0.62, 0.17, 25));
 	ACTIVE = { L: 0.66, C: 0.1 }; DIM = { L: 0.56, C: 0.05 };
@@ -315,7 +318,7 @@ export function applyTheme(bg: RGB): boolean {
 	if (light) {
 		set("primary", N(0.25)); set("secondary", N(0.42)); set("label", N(0.5));
 		set("separator", N(0.48)); set("ruleNeutral", N(0.84));
-		set("brand", oklchToSrgb(0.48, 0.13, 45)); set("brandHighlight", oklchToSrgb(0.5, 0.12, 50));
+		set("brand", lightBrand); set("brandHighlight", lightBrandHighlight);
 		set("ok", oklchToSrgb(0.48, 0.13, 155)); set("warn", oklchToSrgb(0.52, 0.13, 70));
 		set("error", oklchToSrgb(0.5, 0.17, 25));
 		ACTIVE = { L: 0.5, C: 0.12 }; DIM = { L: 0.53, C: 0.05 };

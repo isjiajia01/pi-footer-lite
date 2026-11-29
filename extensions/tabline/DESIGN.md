@@ -160,7 +160,8 @@ Today Perch does not set this key, so nothing changes until it does.
 
 ## Automatic appearance
 
-`TABLINE_THEME=auto` (default) follows macOS light/dark appearance on footer attach and
+The default `TABLINE_THEME=universal` uses shared footer colors and adapts the coral spinner
+colors to the terminal background. `TABLINE_THEME=auto` follows macOS appearance on footer attach and
 terminal focus-in. Initial attach checks synchronously to avoid a wrong-palette first frame.
 Focus checks run asynchronously: at most one preferences subprocess plus one coalesced trailing
 refresh; stale results and results after detach are ignored. Overrides remain synchronous. `TABLINE_THEME=light|dark` is an optional override for a terminal theme
@@ -171,14 +172,14 @@ probe preserves the last choice; other systems fall back to `COLORFGBG` then dar
 The light palette uses dark text against approximately `#FAF7F2`; text/status colors are
 checked at ≥4.5:1 contrast after truecolor and 256-color encoding. 16-color light mode uses
 the terminal's default foreground (its configurable ANSI palette prevents numeric guarantees).
-Rule fades remain decorative and use the real terminal background when OSC 11 succeeds.
+Rule fades use the OSC 11 background, including late replies. When Pi reports a terminal
+appearance change, tabline re-queries the background and uses the reported scheme until it arrives.
 
 `applyTheme()` increments a palette revision. Each already-created `Painter` regenerates
 its cached token escapes lazily once per revision; `sep` is a getter, not a frozen painted
 string. Theme sync also refreshes `S.tab.active/dim`, which are cached before footer attach.
 Animated shimmer also caches its two OKLab endpoints by palette revision; the first animated
-frame after an appearance change refreshes them, with no per-frame color conversion. Timing,
-interpolation and dark colors are unchanged.
+frame after an appearance change refreshes them, with no per-frame color conversion.
 
 ## Tests
 

@@ -14,7 +14,7 @@ import { paint, term, type Painter } from "./paint.ts";
 import { SEGMENTS, type FooterInput, type Segment } from "./segments/index.ts";
 import { S, tabColor } from "./state.ts";
 import { msgKey, scanEntries } from "./stats.ts";
-import { queryBackground, syncTheme } from "./terminal.ts";
+import { startBackgroundTracking, stopBackgroundTracking, syncTheme } from "./terminal.ts";
 
 /**
  * Whitespace-collapsed, non-empty statuses (insertion order kept). Pi hands over the same mutable
@@ -118,8 +118,9 @@ export const RENDER_ERROR = "tabline: render error (/tabline off)";
 export function footerFactory(ctx: any, segments: readonly Segment[] = SEGMENTS) {
 	return (tui: any, _theme: unknown, data: any) => {
 		S.tui = tui;
+		stopBackgroundTracking();
 		syncTheme();
-		queryBackground(tui); // actual background affects rule fades, not the text palette
+		startBackgroundTracking(tui);
 		return {
 			invalidate() {},
 			render(width: number): string[] {

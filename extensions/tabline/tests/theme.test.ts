@@ -4,8 +4,9 @@ import * as K from "../src/color.ts";
 import { makePainter } from "../src/paint.ts";
 import { renderLines } from "../src/footer.ts";
 import type { FooterInput } from "../src/segments/types.ts";
-import { tabColor } from "../src/state.ts";
-import { systemIsLight, syncTheme, startFocusReporting, stopFocusReporting } from "../src/terminal.ts";
+import { tabColor, S } from "../src/state.ts";
+import { resetRun, spinnerHead } from "../src/spinner.ts";
+import { systemIsLight, syncTheme, startFocusReporting, stopFocusReporting, startBackgroundTracking, stopBackgroundTracking } from "../src/terminal.ts";
 import { term } from "../src/paint.ts";
 
 const bg: K.RGB = [250, 247, 242];
@@ -120,6 +121,53 @@ for (const mode of ["truecolor", "256"] as const) {
 		assertReadable(p.tone("brandHighlight", "Working…"));
 	});
 }
+
+test("universal mode refreshes the rule fade and shimmer after a late light background reply", async () => {
+	const theme = process.env.TABLINE_THEME, oldBg = S.bg;
+	let scheme: ((value: "light" | "dark") => void) | undefined;
+	type Colors = { background?: { r: number; g: number; b: number } };
+	const replies: ((colors: Colors) => void)[] = [];
+	try {
+		process.env.TABLINE_THEME = "universal";
+		syncTheme();
+		startBackgroundTracking({
+			onTerminalColorSchemeChange(listener: typeof scheme) { scheme = listener; return () => { scheme = undefined; }; },
+			async queryTerminalColors({ onLateReply }: { onLateReply: (colors: Colors) => void }) {
+				replies.push(onLateReply);
+				return {};
+			},
+		});
+		await Promise.resolve();
+		const rgb = ([r, g, b]: K.RGB): Colors => ({ background: { r, g, b } });
+		replies[0](rgb(K.BG));
+		const p = makePainter("truecolor");
+		const run = { ...S.run };
+		resetRun(run, "Crunching", 0);
+		const dark = spinnerHead(run, 800, p, true).verb;
+		const footerText = p.seq("secondary");
+		scheme!("light");
+		const reported: K.RGB = [244, 245, 246];
+		replies[1](rgb(reported));
+		replies[0](rgb(K.BG));
+		assert.deepEqual(S.bg, reported);
+		const base = tabColor().rgb;
+		assert.ok(contrast(base, reported) > 2.8);
+		assert.ok(contrast(K.ruleColorAt(79, 80, base, S.bg), reported) < 1.4);
+		const light = spinnerHead(run, 800, p, true).verb;
+		assert.notEqual(light, dark);
+		assert.notEqual(light, spinnerHead(run, 1200, p, true).verb);
+		assert.equal(p.seq("secondary"), footerText);
+		assert.ok(K.srgbToOklab(K.TOKEN.brandHighlight.rgb)[0] - K.srgbToOklab(K.TOKEN.brand.rgb)[0] >= 0.11);
+		stopBackgroundTracking();
+		assert.equal(scheme, undefined);
+		replies[1](rgb(K.BG));
+		assert.deepEqual(S.bg, reported);
+	} finally {
+		stopBackgroundTracking();
+		S.bg = oldBg;
+		if (theme === undefined) delete process.env.TABLINE_THEME; else process.env.TABLINE_THEME = theme;
+	}
+});
 
 test("universal palette keeps >=3:1 contrast on dark and light backgrounds", () => {
 	const lum = (c: K.RGB) => { const f = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
