@@ -70,7 +70,7 @@ the unit tests cover.
 
 ## Render pipeline
 
-Footer: `collect(ctx, data, width)` → each segment `render(f, paint)` → pieces grouped by line →
+Footer: `collect(ctx, data, width, contextPercent)` → each segment `render(f, paint)` → pieces grouped by line →
 `layoutLine(pieces, width, sep)` → `truncateToWidth`. A render that throws shows
 `tabline: render error (/tabline off)` instead of breaking pi.
 

@@ -68,7 +68,7 @@ Tabline now reuses the result while the session manager, leaf ID and selected mo
 A pending stats recount also invalidates the context result. Pi integrations without a leaf ID
 continue to query on each frame.
 
-The benchmark used Pi 1.7's real `AgentSession.getContextUsage()` and an in-memory `SessionManager`
+A one-off local benchmark used Pi 1.7's real `AgentSession.getContextUsage()` and an in-memory `SessionManager`
 with synthetic user entries. It rendered the tabline footer at 120 columns for five batches of 200
 frames, appending one entry every 25 frames. Numbers are median batch time per footer frame on Node
 26.4.0, excluding Pi's terminal renderer.

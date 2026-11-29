@@ -114,7 +114,6 @@ let disposeFooter: (() => void) | undefined;
  * Factory for ctx.ui.setFooter. Rendering checks the editor mount so tabline follows
  * replacements. The footer owns the status pulse timer and background subscription.
  */
-
 export function footerFactory(ctx: any, segments: readonly Segment[] = SEGMENTS) {
 	return (tui: any, _theme: unknown, data: any) => {
 		disposeFooter?.();
@@ -145,7 +144,7 @@ export function footerFactory(ctx: any, segments: readonly Segment[] = SEGMENTS)
 					}
 					const leaf = manager.getLeafId?.();
 					const model = ctx.model;
-					if (leaf === undefined || usage?.manager !== manager || usage.leaf !== leaf || usage.model !== model) {
+					if (!usage || leaf === undefined || usage.manager !== manager || usage.leaf !== leaf || usage.model !== model) {
 						const pct = ctx.getContextUsage?.()?.percent;
 						usage = { manager, leaf, model, percent: typeof pct === "number" ? pct : undefined };
 					}
