@@ -86,6 +86,113 @@ test("mock ExtensionAPI: non-tui mode is a no-op; tui mode installs footer + rul
 	assert.equal(process.listenerCount("exit"), exitListeners, "shutdown/reload releases process listener");
 });
 
+test("footer asks Pi for context usage once per session leaf and model", async () => {
+	const { footerFactory } = await import("../src/footer.ts");
+	const { S } = await import("../src/state.ts");
+	let leaf: string | null = null, percent: number | null = null, calls = 0;
+	const manager = { getEntries: () => [], getLeafId: () => leaf };
+	const ctx = {
+		sessionManager: manager,
+		model: { id: "same-model", contextWindow: 1000 },
+		getContextUsage() { calls++; return { percent }; },
+	};
+	const footer = footerFactory(ctx)({ children: [], requestRender() {} }, {}, {});
+	const line = () => footer.render(80)[1].replace(/\x1b\[[\d;]+m/g, "");
+	try {
+		for (let i = 0; i < 100; i++) assert.match(line(), /ctx \?/);
+		assert.equal(calls, 1);
+		leaf = "assistant"; percent = 8.1;
+		assert.match(line(), /ctx 8\.1%/);
+		assert.equal(calls, 2);
+		ctx.model = { id: "same-model", contextWindow: 2000 }; percent = 4.1;
+		assert.match(line(), /ctx 4\.1%/);
+		assert.equal(calls, 3);
+		leaf = "compaction"; percent = null;
+		assert.match(line(), /ctx \?/);
+		leaf = "assistant"; percent = 4.1;
+		assert.match(line(), /ctx 4\.1%/);
+		ctx.sessionManager = { ...manager }; percent = 2.5;
+		assert.match(line(), /ctx 2\.5%/);
+		S.stats.dirty = true; percent = 3.5;
+		assert.match(line(), /ctx 3\.5%/);
+		assert.equal(calls, 7);
+	} finally {
+		footer.dispose();
+		S.tui = undefined;
+		S.stats.dirty = true;
+	}
+});
+
+test("footer replacement stops its pulse and appearance listener", async () => {
+	const { footerFactory } = await import("../src/footer.ts");
+	const { term } = await import("../src/paint.ts");
+	const { timersIdle } = await import("../src/animate.ts");
+	const { S } = await import("../src/state.ts");
+	const motion = term.motion;
+	let subscriptions = 0;
+	const tui = { children: [], requestRender() {}, onTerminalColorSchemeChange() {
+		subscriptions++;
+		return () => { subscriptions--; };
+	} };
+	const ctx = { sessionManager: { getEntries: () => [] } };
+	const factory = footerFactory(ctx, [{ id: "live", line: 1, side: "left", order: 0, prio: 0,
+		render: () => "live", live: () => true }]);
+	const first = factory(tui, {}, {});
+	let replacement: ReturnType<typeof factory> | undefined;
+	try {
+		term.motion = true;
+		first.render(80);
+		assert.equal(timersIdle(), false);
+		assert.equal(subscriptions, 1);
+		first.dispose();
+		assert.equal(timersIdle(), true);
+		assert.equal(subscriptions, 0);
+		replacement = factory(tui, {}, {});
+		replacement.render(80);
+		first.dispose();
+		assert.deepEqual(first.render(80), []);
+		assert.equal(subscriptions, 1);
+		assert.equal(timersIdle(), false);
+	} finally {
+		first.dispose();
+		replacement?.dispose();
+		term.motion = motion;
+		S.tui = undefined;
+	}
+});
+
+test("editor discovery skips the transcript after attachment and detects a replacement", async () => {
+	const { attachBorders, detachBorders } = await import("../src/editor.ts");
+	const { S } = await import("../src/state.ts");
+	let visited = 0;
+	const transcript = { children: Array.from({ length: 2000 }, () => ({ get children() { visited++; return []; } })) };
+	const top = () => "original";
+	const editor = () => Object.create({ renderTopBorder: top, renderBottomBorder: top }, { actionHandlers: { value: new Map() } });
+	const first = editor();
+	const slot = { children: [first] };
+	S.tui = { children: [transcript, { children: [slot] }], requestRender() {} };
+	try {
+		assert.equal(attachBorders(), true);
+		assert.equal(visited, 2000);
+		assert.notEqual(first.renderTopBorder, top);
+		visited = 0;
+		for (let i = 0; i < 1000; i++) assert.equal(attachBorders(), true);
+		assert.equal(visited, 0);
+		const replacement = editor();
+		slot.children[0] = replacement;
+		assert.equal(attachBorders(), true);
+		assert.notEqual(replacement.renderTopBorder, top);
+		assert.equal(first.renderTopBorder, top);
+		assert.equal(visited, 2000);
+		slot.children.push(editor());
+		assert.equal(attachBorders(true), false);
+		assert.equal(replacement.renderTopBorder, top);
+	} finally {
+		detachBorders();
+		S.tui = undefined;
+	}
+});
+
 test("own editor path: TabEditor (real CustomEditor) draws our rules, pi's border when off", async () => {
 	const { TabEditor } = await import("../src/editor.ts");
 	const { S } = await import("../src/state.ts");

@@ -44,24 +44,45 @@ export const tabEditorFactory = (tui: any, theme: any, kb: any) => { S.tui = tui
  * across extensions). Exactly one match or nothing: factories can be stateful (supi's later
  * calls create embedded, suggestion-less editors), so we never call them.
  */
-export function mountedEditor(tui: any): any | undefined {
-	const found: any[] = [];
+type EditorMount = { editor: any; path: any[] };
+
+function findEditorMount(tui: any): EditorMount | undefined {
+	let found: EditorMount | undefined;
+	let ambiguous = false;
+	const path: any[] = [];
 	const visit = (node: any) => {
-		if (node?.actionHandlers instanceof Map && typeof node.renderTopBorder === "function" && typeof node.renderBottomBorder === "function") found.push(node);
-		else if (Array.isArray(node?.children)) node.children.forEach(visit);
+		if (node?.actionHandlers instanceof Map && typeof node.renderTopBorder === "function" && typeof node.renderBottomBorder === "function") {
+			if (found) ambiguous = true;
+			else found = { editor: node, path: [...path, node] };
+			return;
+		}
+		const children = node?.children;
+		if (!Array.isArray(children)) return;
+		path.push(node);
+		for (const child of children) {
+			visit(child);
+			if (ambiguous) break;
+		}
+		path.pop();
 	};
 	visit(tui);
-	return found.length === 1 ? found[0] : undefined;
+	return ambiguous ? undefined : found;
 }
 
-let decorated: any;
+let mount: EditorMount | undefined;
 let restore: (() => void) | undefined;
 
-/** Make sure the mounted editor draws our rules. Returns false when no editor is mounted yet. Cheap when already attached. */
-export function attachBorders(): boolean {
-	const editor = mountedEditor(S.tui);
-	if (editor && editor === decorated) return true;
+/** Check the editor's ancestors on ordinary frames, and rediscover after a remount. */
+export function attachBorders(refresh = false): boolean {
+	if (!refresh && mount && mount.path[0] === S.tui) {
+		const path = mount.path;
+		if (path.every((node, i) => i === 0 || path[i - 1].children?.includes(node))) return true;
+	}
+	const next = findEditorMount(S.tui);
+	if (next && next.editor === mount?.editor) { mount = next; return true; }
 	detachBorders();
+	mount = next;
+	const editor = next?.editor;
 	if (!editor || editor instanceof TabEditor) return !!editor;
 	const top = editor.renderTopBorder, bottom = editor.renderBottomBorder;
 	const topDesc = Object.getOwnPropertyDescriptor(editor, "renderTopBorder");
@@ -70,7 +91,6 @@ export function attachBorders(): boolean {
 	const patchedBottom = (w: number, h: number) => renderBottom(w, h, () => bottom.call(editor, w, h));
 	editor.renderTopBorder = patchedTop;
 	editor.renderBottomBorder = patchedBottom;
-	decorated = editor;
 	restore = () => {
 		for (const [key, patched, desc] of [["renderTopBorder", patchedTop, topDesc], ["renderBottomBorder", patchedBottom, bottomDesc]] as const) {
 			if (editor[key] !== patched) continue; // someone re-patched after us: leave theirs
@@ -86,5 +106,5 @@ export function attachBorders(): boolean {
 export function detachBorders(): void {
 	restore?.();
 	restore = undefined;
-	decorated = undefined;
+	mount = undefined;
 }

@@ -89,6 +89,29 @@ test("reduced-motion focus events switch the existing painter and tab color with
 	}
 });
 
+test("focus reporting leaves the fullscreen renderer's terminal mode alone", () => {
+	const tty = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
+	const writes: string[] = [];
+	let listeners = 0;
+	const ui = { onTerminalInput() { listeners++; return () => { listeners--; }; } };
+	const terminal = { write: (sequence: string) => writes.push(sequence) };
+	try {
+		Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true });
+		startFocusReporting(ui, { terminal, [Symbol.for("@earendil-works/pi-tui/viewport")]: true });
+		stopFocusReporting();
+		assert.deepEqual(writes, []);
+		assert.equal(listeners, 0);
+		startFocusReporting(ui, { terminal });
+		assert.equal(listeners, 1);
+		stopFocusReporting();
+		assert.deepEqual(writes, ["\x1b[?1004h", "\x1b[?1004l"]);
+		assert.equal(listeners, 0);
+	} finally {
+		stopFocusReporting();
+		if (tty) Object.defineProperty(process.stdout, "isTTY", tty); else Reflect.deleteProperty(process.stdout, "isTTY");
+	}
+});
+
 test("16-color light mode uses theme-controlled default foreground instead of bright ANSI statuses", () => {
 	const p = makePainter("16");
 	K.applyTheme(bg);

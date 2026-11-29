@@ -28,7 +28,11 @@ export const VERBS = [
 ];
 export const DONE = ["Baked", "Brewed", "Churned", "Cogitated", "Cooked", "Crunched", "Percolated", "Pondered", "Sautéed", "Scampered", "Tinkered", "Worked"];
 export const QUIPS = ["Fresh out of the oven.", "Nailed it. Probably.", "Tea break earned.", "Another one for the books.", "No bugs were harmed.", "That went smoothly.", "Stretch your legs!", "Ready for the next quest."];
-export const GLYPHS = ["·", "✢", "✳", "✻", "✽", "✻", "✳", "✢"];
+export const GLYPH_SEQUENCES = [
+	["·", "✢", "✳", "✻", "✽", "✻", "✳", "✢"],
+	["·", "✦", "✧", "✶", "✷", "✶", "✧", "✦"],
+	["·", "✴", "✵", "✹", "✺", "✹", "✵", "✴"],
+];
 
 export const GLYPH_INTERVAL = 120;
 const SHIMMER_PERIOD = 2000;
@@ -48,8 +52,9 @@ let runTimer: ReturnType<typeof setInterval> | undefined;
 let indicatorUi: any;
 
 /** Reset `run` for a new run with the given verb (pure; exported for tests). */
-export function resetRun(run: RunState, verb: string, now: number): void {
+export function resetRun(run: RunState, verb: string, now: number, glyphFrames: readonly string[] = GLYPH_SEQUENCES[0]): void {
 	run.active = true;
+	run.glyphFrames = glyphFrames;
 	run.verb = verb;
 	run.text = verb + "…";
 	run.colStart = [];
@@ -70,7 +75,7 @@ export function easeShown(run: RunState): void {
 
 export function startRun(ui: any): void {
 	if (S.run.active) return;
-	resetRun(S.run, pick(VERBS), Date.now());
+	resetRun(S.run, pick(VERBS), Date.now(), pick(GLYPH_SEQUENCES));
 	indicatorUi = ui;
 	ui?.setWorkingIndicator?.({ frames: [] }); // we draw the spinner; stops pi's loader timer
 	runTimer = setInterval(() => { easeShown(S.run); redraw(); }, FRAME_MS);
@@ -160,7 +165,8 @@ export function runLabels(run: RunState, now: number): SpinnerHead["labels"] {
 export function spinnerHead(run: RunState, now: number, p: Painter = paint, motion = term.motion): SpinnerHead {
 	const animate = motion && p.mode === "truecolor";
 	const elapsed = Math.max(0, now - run.start);
-	const glyph = animate ? GLYPHS[Math.floor(elapsed / GLYPH_INTERVAL) % GLYPHS.length] : "✻";
+	const frames = run.glyphFrames;
+	const glyph = animate ? frames[Math.floor(elapsed / GLYPH_INTERVAL) % frames.length] : "✻";
 	const labels = runLabels(run, now);
 	if (!animate) {
 		return { glyph: p.tone("brand", glyph), verb: p.tone("brand", run.text), verbCols: run.textCols, labels };

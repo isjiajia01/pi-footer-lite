@@ -61,6 +61,33 @@ the 10k-entry recount (~41 µs, dirty only) and the idle timer count (0) are unc
 shimmer is ~10 visible columns, so the whole verb costs under 1 KB/frame; the table changed exact
 bytes (a golden frame) for no measurable gain, and was reverted.
 
+## Pi 1.7 integration pass (2026-11-29)
+
+Pi 1.7's `getContextUsage()` rebuilds the session projection and walks the active branch.
+Tabline now reuses the result while the session manager, leaf ID and selected model are unchanged.
+A pending stats recount also invalidates the context result. Pi integrations without a leaf ID
+continue to query on each frame.
+
+The benchmark used Pi 1.7's real `AgentSession.getContextUsage()` and an in-memory `SessionManager`
+with synthetic user entries. It rendered the tabline footer at 120 columns for five batches of 200
+frames, appending one entry every 25 frames. Numbers are median batch time per footer frame on Node
+26.4.0, excluding Pi's terminal renderer.
+
+| Initial session entries | Before (µs/frame) | After (µs/frame) |
+|---|---:|---:|
+| 200 | 34.8 | 8.4 |
+| 2,000 | 306.9 | 22.1 |
+| 10,000 | 1,679 | 80.6 |
+
+Pi context calculations fell from 1,000 to 40 in each run. After editor discovery, each frame
+checks only the editor’s mount path. A regression test with 2,000 transcript components counts
+zero transcript visits over 1,000 steady-state attachments and verifies that the next replacement
+is discovered. A synthetic editor attachment benchmark with 2,000 transcript components measured
+68.0 µs before and 0.061 µs after, using median time per attachment over seven batches of 1,000.
+Footer disposal clears its status pulse and unsubscribes its background listener.
+The three spinner sequences are fixed arrays selected once per run. A frame indexes the selected
+sequence at the existing glyph cadence.
+
 ## Audit and changes rejected
 
 - `message_end`: ~0.048 → 0.039 µs in the mock (noise-scale; handler unchanged), O(1) stats update.

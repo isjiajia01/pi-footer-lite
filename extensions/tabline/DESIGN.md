@@ -81,7 +81,7 @@ Rules: `renderTop` / `renderBottom` (editor.ts) → `topRule` / `bottomRule` (ru
 - too narrow for the verb → spinner glyph only, then a plain rule at widths below six columns.
 
 Editor ownership: if no extension has set an editor component, we install `TabEditor`.
-Otherwise we find the single mounted editor by duck typing and patch its two border methods
+Otherwise we find the single mounted editor by duck typing, remember its ancestors, and patch its two border methods
 in place. We never re-run another extension's factory, because factories can be stateful.
 On detach we restore the original property descriptors, unless someone patched over us
 after we attached.
@@ -170,7 +170,8 @@ terminal focus-in. Initial attach checks synchronously to avoid a wrong-palette 
 Focus checks run asynchronously: at most one preferences subprocess plus one coalesced trailing
 refresh; stale results and results after detach are ignored. Overrides remain synchronous. `TABLINE_THEME=light|dark` is an optional override for a terminal theme
 that deliberately differs from the OS. No idle polling or timers are added. Focus detection
-works with reduced motion and 256/16-color terminals as well. A failed macOS preferences
+works with reduced motion and 256/16-color terminals in Pi’s regular renderer. Fullscreen
+owns terminal focus reporting and consumes those events before they reach tabline. A failed macOS preferences
 probe preserves the last choice; other systems fall back to `COLORFGBG` then dark.
 
 The light palette uses dark text against approximately `#FAF7F2`; text/status colors are

@@ -3,6 +3,7 @@
  * automatic system appearance and OSC 11 background tracking for rule fades. No polling.
  */
 
+import * as piTui from "@earendil-works/pi-tui";
 import { setFocus, stopFocus } from "./animate.ts";
 import { redraw, S } from "./state.ts";
 import * as K from "./color.ts";
@@ -81,21 +82,24 @@ export function refreshTheme(): void {
 	} else focusProbe.request();
 }
 
-const writeOut = (s: string) => { try { process.stdout.write(s); } catch {} };
-
 let unsubInput: (() => void) | undefined;
-let reporting = false;
+let writeFocusMode: ((sequence: string) => void) | undefined;
 
-/** Appearance updates need focus events even with reduced motion. No idle polling. */
-export function startFocusReporting(ui: any): void {
-	if (!process.stdout.isTTY) return;
+/** Pi's fullscreen renderer owns terminal focus reporting and consumes its events. */
+export function startFocusReporting(ui: any, tui?: any): void {
+	if (!process.stdout.isTTY || (tui && piTui.isViewportTUI?.(tui))) return;
+	writeFocusMode = (sequence) => {
+		try {
+			if (tui?.terminal?.write) tui.terminal.write(sequence);
+			else process.stdout.write(sequence);
+		} catch {}
+	};
 	unsubInput = ui.onTerminalInput((d: string) => {
 		if (d === "\x1b[I") { refreshTheme(); setFocus(true); return { consume: true }; }
 		if (d === "\x1b[O") { setFocus(false); return { consume: true }; }
 		return undefined;
 	});
-	writeOut("\x1b[?1004h");
-	reporting = true;
+	writeFocusMode("\x1b[?1004h");
 }
 
 /** Undo startFocusReporting and snap back to the focused color. Idempotent. */
@@ -103,8 +107,8 @@ export function stopFocusReporting(): void {
 	focusProbe.cancel();
 	unsubInput?.();
 	unsubInput = undefined;
-	if (reporting) writeOut("\x1b[?1004l");
-	reporting = false;
+	writeFocusMode?.("\x1b[?1004l");
+	writeFocusMode = undefined;
 	stopFocus();
 	S.focusP = 1;
 }

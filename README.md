@@ -14,7 +14,7 @@ std · low         ctx 9.1% · ch 98.8% · out 13k · 212 tok/s
 ## Color rules
 - Hierarchy is gray only (4 steps, cool tint). Separators `·` and failed-focus rules are near-background.
 - **Tab identity color** — one of 6 equal-lightness hues, hashed from the git root so a project keeps its color; avoids clashes with other open pi tabs (registry in `$TMPDIR/pi-tabline`). Used only for the rules and the dot after the project name. Focus changes fade over 140 ms (needs terminal focus reporting).
-- **Brand coral** — spinner and live tok/s only. The spinner sweeps in opposite directions during requests and replies, and pulses gently during tool execution. Thinking gains a glow after 3 s and briefly shows the thinking duration afterward. A request still pending at 8 s shows `waiting`.
+- **Brand coral** — spinner and live tok/s only. Each run picks one of three star animations. The spinner sweeps in opposite directions during requests and replies, and pulses gently during tool execution. Thinking gains a glow after 3 s and briefly shows the thinking duration afterward. A request still pending at 8 s shows `waiting`.
 - **Semantic** green/amber/red — relay dot, `ctx` ≥60/85 %, `ch` <50/20 %. Reconnecting dot breathes.
 - Rules fade from the identity color to the real terminal background (OSC 11) in OKLab.
 - All color math is OKLab/OKLCH; tokens live in `extensions/tabline/src/color.ts`.

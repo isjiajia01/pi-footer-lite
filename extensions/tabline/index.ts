@@ -54,8 +54,8 @@ export default function tabline(pi: ExtensionAPI) {
 			ownFactory = tabEditorFactory;
 			ctx.ui.setEditorComponent(tabEditorFactory);
 		}
-		attachBorders();
-		startFocusReporting(ctx.ui);
+		attachBorders(true);
+		startFocusReporting(ctx.ui, S.tui);
 	};
 
 	// The biweekly /tune check rides on session_start: the module loads lazily and its own
@@ -90,7 +90,7 @@ export default function tabline(pi: ExtensionAPI) {
 
 	// ─── agent run → spinner + stats ─────────────────────────────────
 	const beginRun = (_e: unknown, ctx: any) => {
-		if (S.enabled && ctx.mode === "tui" && attachBorders() && !S.run.active) startRun(ctx.ui);
+		if (S.enabled && ctx.mode === "tui" && !S.run.active && attachBorders(true)) startRun(ctx.ui);
 	};
 	pi.on("agent_start", beginRun);
 	pi.on("turn_start", (event, ctx) => {

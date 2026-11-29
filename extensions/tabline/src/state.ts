@@ -11,6 +11,7 @@ export type RunPhase = "requesting" | "thinking" | "responding" | "tool-input" |
 export interface RunState {
 	active: boolean;
 	verb: string;
+	glyphFrames: readonly string[];
 	/** `verb…` and the display column of each code point (for the shimmer). */
 	text: string;
 	colStart: number[];
@@ -44,7 +45,7 @@ export const S = {
 	/** Wall-clock start of the current streamed message (for tok/s). */
 	streamStart: undefined as number | undefined,
 	run: {
-		active: false, verb: "", text: "", colStart: [], textCols: 0, start: 0,
+		active: false, verb: "", glyphFrames: [], text: "", colStart: [], textCols: 0, start: 0,
 		phase: "requesting", phaseStartedAt: 0, activeTools: new Set(), responseLen: 0, shownLen: 0, out: 0,
 	} as RunState,
 };

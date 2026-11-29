@@ -50,9 +50,7 @@ export function normalizeStatuses(raw: ReadonlyMap<string, string> | undefined):
 	return out;
 }
 
-export function collect(ctx: any, data: any, width: number): FooterInput {
-	if (S.stats.dirty) scanEntries(ctx.sessionManager.getEntries(), S.stats);
-	const pct = ctx.getContextUsage?.()?.percent;
+function collect(ctx: any, data: any, width: number, contextPercent: number | undefined): FooterInput {
 	return {
 		now: Date.now(),
 		width,
@@ -63,7 +61,7 @@ export function collect(ctx: any, data: any, width: number): FooterInput {
 		modelProvider: ctx.model?.provider,
 		thinkingLevel: ctx.thinkingLevel || undefined,
 		idle: !!ctx.isIdle?.(),
-		contextPercent: typeof pct === "number" ? pct : undefined,
+		contextPercent,
 		statuses: normalizeStatuses(data.getExtensionStatuses?.()),
 		outTotal: S.stats.outTotal,
 		lastMsg: S.stats.lastMsg,
@@ -110,23 +108,48 @@ export function renderLines(f: FooterInput, p: Painter, segments: readonly Segme
 
 export const RENDER_ERROR = "tabline: render error (/tabline off)";
 
+let disposeFooter: (() => void) | undefined;
+
 /**
- * Factory for ctx.ui.setFooter. Each render also (re)attaches the editor rules, which is how
- * tabline follows editors that other extensions install later in session_start.
- * The pulse timer lives exactly as long as some rendered segment reports `live`.
+ * Factory for ctx.ui.setFooter. Rendering checks the editor mount so tabline follows
+ * replacements. The footer owns the status pulse timer and background subscription.
  */
+
 export function footerFactory(ctx: any, segments: readonly Segment[] = SEGMENTS) {
 	return (tui: any, _theme: unknown, data: any) => {
+		disposeFooter?.();
 		S.tui = tui;
-		stopBackgroundTracking();
 		syncTheme();
 		startBackgroundTracking(tui);
+		// Pi rebuilds its session projection in getContextUsage(). The persisted branch
+		// advances the leaf when it changes, independently of terminal animation frames.
+		let usage: { manager: object; leaf: string | null; model: unknown; percent: number | undefined } | undefined;
+		const dispose = () => {
+			if (disposeFooter !== dispose) return;
+			disposeFooter = undefined;
+			pulse(false);
+			stopBackgroundTracking();
+		};
+		disposeFooter = dispose;
 		return {
+			dispose,
 			invalidate() {},
 			render(width: number): string[] {
-				attachBorders();
+				if (disposeFooter !== dispose) return [];
 				try {
-					const r = renderLines(collect(ctx, data, width), paint, segments);
+					attachBorders();
+					const manager = ctx.sessionManager;
+					if (S.stats.dirty) {
+						usage = undefined;
+						scanEntries(manager.getEntries(), S.stats);
+					}
+					const leaf = manager.getLeafId?.();
+					const model = ctx.model;
+					if (leaf === undefined || usage?.manager !== manager || usage.leaf !== leaf || usage.model !== model) {
+						const pct = ctx.getContextUsage?.()?.percent;
+						usage = { manager, leaf, model, percent: typeof pct === "number" ? pct : undefined };
+					}
+					const r = renderLines(collect(ctx, data, width, usage.percent), paint, segments);
 					pulse(r.live);
 					return r.lines;
 				} catch {
