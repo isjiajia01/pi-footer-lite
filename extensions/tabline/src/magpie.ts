@@ -6,6 +6,7 @@
  */
 
 import { execFile } from "node:child_process";
+import { msgKey } from "./stats.ts";
 import { redraw, S } from "./state.ts";
 
 export const PROBE_COOLDOWN_MS = 2000;
@@ -14,7 +15,7 @@ let inflight = false;
 let pending: { ctx: any; force: boolean } | undefined;
 let lastProbeAt = 0;
 /** The last message this probe already resolved, so one run costs one lookup per answer, not per event. */
-let probedMsg: unknown;
+let probedMsg: string | undefined;
 
 export interface ProbeOptions {
 	force?: boolean;
@@ -102,7 +103,7 @@ export function probeMagpieRoute(ctx: any, opts: ProbeOptions = {}): Promise<voi
 	// per session (Pi reports that model as `{provider:"router", id:"std"}`, without the catalog prefix).
 	const hidesRoute = model?.provider === "router" || (typeof model?.id === "string" && model.id.startsWith("group/"));
 	if (!hidesRoute || (model?.provider !== "magpie" && model?.provider !== "router")) return;
-	const msg = S.stats.lastMsg;
+	const msg = msgKey(S.stats.lastMsg);
 	if (S.stats.lastMsg?.model === model.id && S.stats.lastMsg?.responseModel) return;
 	// message_end and agent_end both fire for one answer; a forced probe (model_select) still runs.
 	if (!opts.force && msg !== undefined && msg === probedMsg) return;

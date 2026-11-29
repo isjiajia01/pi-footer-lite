@@ -13,7 +13,7 @@ import { layout, type Piece } from "./layout.ts";
 import { paint, term, type Painter } from "./paint.ts";
 import { SEGMENTS, type FooterInput, type Segment } from "./segments/index.ts";
 import { S, tabColor } from "./state.ts";
-import { scanEntries } from "./stats.ts";
+import { msgKey, scanEntries } from "./stats.ts";
 import { queryBackground, syncTheme } from "./terminal.ts";
 
 /**
@@ -67,7 +67,7 @@ export function collect(ctx: any, data: any, width: number): FooterInput {
 		statuses: normalizeStatuses(data.getExtensionStatuses?.()),
 		outTotal: S.stats.outTotal,
 		lastMsg: S.stats.lastMsg,
-		routedModel: S.routedModel && S.routedModel.req === ctx.model?.id && S.routedModel.msg === S.stats.lastMsg
+		routedModel: S.routedModel && S.routedModel.req === ctx.model?.id && S.routedModel.msg === msgKey(S.stats.lastMsg)
 			? S.routedModel.model
 			: undefined,
 		tokPerSec: S.stats.tokPerSec,

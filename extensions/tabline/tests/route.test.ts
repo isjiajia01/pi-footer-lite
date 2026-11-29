@@ -39,6 +39,16 @@ test("routeName strips group and model prefixes", () => {
 	assert.equal(routeName("claude/claude-opus-5-5"), "Opus 5.5");
 });
 
+test("routeName tidies dashed versions and build numbers in served ids", () => {
+	// Real ids the gateway serves as group members.
+	assert.equal(routeName("mistral-vibe/deepseek-v4-1-flash-1017"), "DeepSeek V4.1 Flash");
+	assert.equal(routeName("devin/gpt-6-2-astra"), "GPT 6.2 Astra");
+	assert.equal(routeName("devin/claude-fable-5-2-fast"), "Fable 5.2 Fast");
+	assert.equal(routeName("devin/gpt-6-astra-priority"), "GPT 6 Astra Priority");
+	assert.equal(routeName("opencode-go/minimax-m3"), "MiniMax M3"); // no version to dot
+	assert.equal(routeName("workbuddy/deepseek-v4.1-flash"), "DeepSeek V4.1 Flash"); // already dotted
+});
+
 test("routeName keeps vendor casing for bare served ids", () => {
 	assert.equal(routeName("deepseek-v4.1-flash"), "DeepSeek V4.1 Flash");
 	assert.equal(routeName("minimax-m3"), "MiniMax M3");

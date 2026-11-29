@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseMagpieUsage, PROBE_COOLDOWN_MS, probeMagpieRoute, stopMagpieProbe } from "../src/magpie.ts";
 import { S } from "../src/state.ts";
+import { msgKey } from "../src/stats.ts";
 
 test("parseMagpieUsage prefers matching session and ignores non-matching req", () => {
 	const jsonl = [
@@ -120,16 +121,36 @@ test("probeMagpieRoute resolves each finished answer once, not once per event", 
 	}
 });
 
-test("a resolved route is only shown for the message it describes", () => {
-	const prevLastMsg = S.stats.lastMsg;
+test("a resolved route stays attached to its answer across a rescan", () => {
+	// `agent_end` marks stats dirty and the footer rebuilds `lastMsg` from the entries, so the same
+	// answer is a different object; the suffix must survive that.
+	const answer = { role: "assistant", model: "group/std", timestamp: 1795856651897, responseId: "chatcmpl-1" };
+	const rebuilt = { ...answer };
+	const nextAnswer = { ...answer, timestamp: 1795856659000, responseId: "chatcmpl-2" };
+
+	S.routedModel = { req: "router/std", msg: msgKey(answer as any), model: "deepseek-v4.1-flash" };
+	assert.equal(msgKey(rebuilt as any), S.routedModel.msg, "a rebuilt copy is the same answer");
+	assert.notEqual(msgKey(nextAnswer as any), S.routedModel.msg, "the next answer is not");
+});
+
+test("a rescan does not probe the same answer twice", async () => {
+	stopMagpieProbe();
+	const prevEnabled = S.enabled, prevLastMsg = S.stats.lastMsg;
+	S.enabled = true;
 	try {
-		const first = { role: "assistant", model: "router/std" };
-		S.stats.lastMsg = first as any;
-		S.routedModel = { req: "router/std", msg: first, model: "gpt-6.2-sol" };
-		assert.equal(S.routedModel.msg, S.stats.lastMsg);
-		S.stats.lastMsg = { role: "assistant", model: "router/std" } as any;
-		assert.notEqual(S.routedModel.msg, S.stats.lastMsg);
+		const calls: { url: string }[] = [];
+		const ctx = routeCtx(calls, undefined);
+		const answer = { role: "assistant", model: "group/std", timestamp: 1, responseId: "chatcmpl-1" };
+
+		S.stats.lastMsg = answer as any;
+		await probeMagpieRoute(ctx, { now: () => 300_000, run: (() => {}) as any, fetchImpl: stubFetch(calls, { route: { served: "claude-haiku-5-5" } }) });
+		S.stats.lastMsg = { ...answer } as any; // rebuilt by the rescan
+		await probeMagpieRoute(ctx, { now: () => 400_000, run: (() => {}) as any, fetchImpl: stubFetch(calls, { route: { served: "claude-haiku-5-5" } }) });
+
+		assert.equal(calls.length, 1, "one probe for one answer, however often it is rebuilt");
 	} finally {
+		stopMagpieProbe();
+		S.enabled = prevEnabled;
 		S.stats.lastMsg = prevLastMsg;
 	}
 });

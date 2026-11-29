@@ -135,10 +135,17 @@ const BRANDS: Array<[RegExp, string]> = [
 	[/\bMimo\b/g, "MiMo"],
 ];
 
+/**
+ * Member ids dash what vendors dot and sometimes end in a build number
+ * (`mistral-vibe/deepseek-v4-1-flash-1017`), so `v4-1` → `v4.1` and a trailing 3-4 digit
+ * build is dropped before pretty-printing.
+ */
+const normalizeServed = (t: string) => t.replace(/v(\d+)-(\d+)(?=-|$)/g, "v$1.$2").replace(/-\d{3,4}$/, "");
+
 /** `group/model-gpt-terra` → `GPT Terra`, `claude/claude-haiku-5-5` → `Haiku 5.5`. */
 export function routeName(id: string): string {
 	const t = id.replace(/^(?:magpie\/)?group\//, "").replace(/^model-/, "");
-	let name = prettyModel(t);
+	let name = prettyModel(normalizeServed(t));
 	for (const [re, brand] of BRANDS) name = name.replace(re, brand);
 	return name;
 }

@@ -36,7 +36,8 @@ export const S = {
 	focusP: 1,
 	stats: { outTotal: 0, lastMsg: undefined, tokPerSec: undefined, dirty: true } as Stats,
 	/** Actual served model resolved for the active group, and the message it describes. */
-	routedModel: undefined as { req: string; msg: unknown; model: string } | undefined,
+	/** `msg` is a stable {@link msgKey}, not an object: a rescan replaces the message object. */
+	routedModel: undefined as { req: string; msg: string | undefined; model: string } | undefined,
 	/** Wall-clock start of the current streamed message (for tok/s). */
 	streamStart: undefined as number | undefined,
 	run: {

@@ -6,8 +6,17 @@
 
 export type Msg = {
 	role?: string; model?: string; responseModel?: string; stopReason?: string;
+	timestamp?: number; responseId?: string;
 	usage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
 };
+
+/**
+ * Identity of a message that survives a rescan: `scanEntries` rebuilds the objects from the session
+ * entries, so the last answer is a different object after every `dirty` render. Comparing this key
+ * keeps the routed-model suffix attached to the answer it describes instead of dropping it.
+ */
+export const msgKey = (m: Msg | undefined): string | undefined =>
+	m ? [m.timestamp ?? "", m.responseId ?? "", m.model ?? "", m.role ?? ""].join("|") : undefined;
 
 export interface Stats {
 	outTotal: number;
