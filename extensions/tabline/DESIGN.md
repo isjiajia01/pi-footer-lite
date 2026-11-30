@@ -114,7 +114,7 @@ red on disconnect/offline/error/fail/closed/lost, and pulsing amber on waiting/p
   Stream events move it into thinking, response, or tool input. Actual tool call IDs drive the tool
   indicator until the last call ends. The same clock drives the sweep, tool pulse, thinking glow,
   and temporary thinking-duration label. The glyph ladder is Claude Code's own: six dingbats
-  of growing ink (· ✢ ✱|✳|* ✶ ✻ ✽) ping-ponged into a 12-frame breath at 120 ms per frame.
+  of growing ink (· ✢ ✱ ✶ ✻ ✽) ping-ponged into a fixed 12-frame breath at 120 ms per frame.
   Reduced motion uses a static glyph.
   pi's own loader is hidden with `setWorkingIndicator({frames: []})` so its timer stops as well.
 - Additional timers can coexist: focus fade (16ms ticks for 140ms, then it stops itself) and

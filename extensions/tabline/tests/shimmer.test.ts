@@ -4,7 +4,7 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import * as K from "../src/color.ts";
 import { makePainter } from "../src/paint.ts";
 import { headSeg } from "../src/rules.ts";
-import { beginTurn, GLYPH_INTERVAL, GLYPH_SEQUENCES, onStreamEvent, onToolExecution, resetRun, runLabels, spinnerHead } from "../src/spinner.ts";
+import { beginTurn, GLYPH_FRAMES, GLYPH_INTERVAL, onStreamEvent, onToolExecution, resetRun, runLabels, spinnerHead } from "../src/spinner.ts";
 import { S } from "../src/state.ts";
 
 const bg: K.RGB = [250, 247, 242];
@@ -111,21 +111,20 @@ test("request and response sweep in opposite directions at the same phase offset
  assert.equal(narrow.text.replace(/\x1b\[[\d;]+m/g, ""), " ✻ ");
 });
 
-test("spinner variants stay one column wide and loop on the existing glyph cadence", () => {
+test("spinner glyph ladder stays one column wide and loops on the existing cadence", () => {
  const run = { ...S.run };
  const p = makePainter("truecolor");
  const unpaint = (text: string) => text.replace(/\x1b\[[\d;]+m/g, "");
- for (const frames of GLYPH_SEQUENCES) {
-  resetRun(run, "Crunching", 0, frames);
-  const glyph = (now: number) => spinnerHead(run, now, p, true).glyph;
-  for (const [i, frame] of frames.entries()) {
-   assert.equal(visibleWidth(glyph(i * GLYPH_INTERVAL)), 1);
-   assert.equal(unpaint(glyph(i * GLYPH_INTERVAL)), frame);
-  }
-  beginTurn(run, 150);
-  assert.equal(unpaint(glyph(frames.length * GLYPH_INTERVAL)), frames[0]);
-  assert.equal(unpaint(spinnerHead(run, GLYPH_INTERVAL, p, false).glyph), "✻");
+ const frames = GLYPH_FRAMES;
+ resetRun(run, "Crunching", 0);
+ const glyph = (now: number) => spinnerHead(run, now, p, true).glyph;
+ for (const [i, frame] of frames.entries()) {
+  assert.equal(visibleWidth(glyph(i * GLYPH_INTERVAL)), 1);
+  assert.equal(unpaint(glyph(i * GLYPH_INTERVAL)), frame);
  }
+ beginTurn(run, 150);
+ assert.equal(unpaint(glyph(frames.length * GLYPH_INTERVAL)), frames[0]);
+ assert.equal(unpaint(spinnerHead(run, GLYPH_INTERVAL, p, false).glyph), "✻");
 });
 
 test("shimmer dark → light → dark restores every sampled dark frame exactly", () => {

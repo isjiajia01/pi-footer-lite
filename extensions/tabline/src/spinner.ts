@@ -29,13 +29,11 @@ export const VERBS = [
 export const DONE = ["Baked", "Brewed", "Churned", "Cogitated", "Cooked", "Crunched", "Percolated", "Pondered", "Sautéed", "Scampered", "Tinkered", "Worked"];
 export const QUIPS = ["Fresh out of the oven.", "Nailed it. Probably.", "Tea break earned.", "Another one for the books.", "No bugs were harmed.", "That went smoothly.", "Stretch your legs!", "Ready for the next quest."];
 /**
- * Claude Code's working indicator ladder: six dingbats of growing ink, ping-ponged into a
- * 12-frame breath (Spinner/utils.ts builds the same string with forward + reverse). The third
- * slot is the one glyph upstream swaps per platform and per release: ✱ after the width fix,
- * ✳ in releases up to 2.1.143, * on non-darwin and older builds.
+ * Claude Code's working indicator: six dingbats of growing ink, then the same six in reverse,
+ * exactly as Spinner/utils.ts builds it. ✱ (U+2731) is upstream's width fix for ✳ (U+2733),
+ * which emoji-aware width tables count as two columns and which made frames jitter.
  */
-const breath = (third: string) => ["·", "✢", third, "✶", "✻", "✽", "✽", "✻", "✶", third, "✢", "·"];
-export const GLYPH_SEQUENCES = [breath("✱"), breath("✳"), breath("*")];
+export const GLYPH_FRAMES = ["·", "✢", "✱", "✶", "✻", "✽", "✽", "✻", "✶", "✱", "✢", "·"];
 
 export const GLYPH_INTERVAL = 120;
 const SHIMMER_PERIOD = 2000;
@@ -55,9 +53,8 @@ let runTimer: ReturnType<typeof setInterval> | undefined;
 let indicatorUi: any;
 
 /** Reset `run` for a new run with the given verb (pure; exported for tests). */
-export function resetRun(run: RunState, verb: string, now: number, glyphFrames: readonly string[] = GLYPH_SEQUENCES[0]): void {
+export function resetRun(run: RunState, verb: string, now: number): void {
 	run.active = true;
-	run.glyphFrames = glyphFrames;
 	run.verb = verb;
 	run.text = verb + "…";
 	run.colStart = [];
@@ -78,7 +75,7 @@ export function easeShown(run: RunState): void {
 
 export function startRun(ui: any): void {
 	if (S.run.active) return;
-	resetRun(S.run, pick(VERBS), Date.now(), pick(GLYPH_SEQUENCES));
+	resetRun(S.run, pick(VERBS), Date.now());
 	indicatorUi = ui;
 	ui?.setWorkingIndicator?.({ frames: [] }); // we draw the spinner; stops pi's loader timer
 	runTimer = setInterval(() => { easeShown(S.run); redraw(); }, FRAME_MS);
@@ -168,7 +165,7 @@ export function runLabels(run: RunState, now: number): SpinnerHead["labels"] {
 export function spinnerHead(run: RunState, now: number, p: Painter = paint, motion = term.motion): SpinnerHead {
 	const animate = motion && p.mode === "truecolor";
 	const elapsed = Math.max(0, now - run.start);
-	const frames = run.glyphFrames;
+	const frames = GLYPH_FRAMES;
 	const glyph = animate ? frames[Math.floor(elapsed / GLYPH_INTERVAL) % frames.length] : "✻";
 	const labels = runLabels(run, now);
 	if (!animate) {
