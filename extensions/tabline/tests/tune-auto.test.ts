@@ -51,6 +51,17 @@ const seed = async (state: AutoState) => {
 };
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+/** Poll until `probe` yields a value, so a loaded machine cannot turn a real pass into a flake. */
+async function until<T>(probe: () => Promise<T | undefined>, ms = 2000): Promise<T> {
+	const deadline = Date.now() + ms;
+	for (;;) {
+		const value = await probe().catch(() => undefined);
+		if (value !== undefined) return value;
+		if (Date.now() > deadline) throw new Error(`no value within ${ms}ms`);
+		await wait(5);
+	}
+}
+
 test("due after 14 days, not due before, and an unusable lastRun is due", () => {
 	assert.equal(isDue(undefined, NOW), true);
 	assert.equal(isDue({ lastRun: new Date(NOW - INTERVAL_MS + DAY).toISOString(), models: {} }, NOW), false);
@@ -177,8 +188,9 @@ test("skipped without a scan: non-TUI, subagent child, env opt-out", () => withH
 test("a due schedule runs the scan after the deferral window", () => withHome(async () => {
 	const notes: string[] = [];
 	scheduleAutoTune(ctx(notes), 0, { now: () => NOW, runScan: async () => fakeReport([analyzeResult()]) });
-	await wait(50);
-	const state = JSON.parse(await readFile(statePath(), "utf8"));
+	const state = await until(async () => {
+		try { return JSON.parse(await readFile(statePath(), "utf8")); } catch { return undefined; }
+	});
 	assert.equal(state.models["fixture/test"].calls, 120);
 	assert.deepEqual(notes, []);
 }));
