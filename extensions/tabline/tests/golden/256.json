@@ -199,49 +199,49 @@
  {
   "step": "statuses footer w=120",
   "value": [
-   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m                                                                \u001b[38;5;245miPhone\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245m2 peers\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;179m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
+   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m                                                                \u001b[38;5;245miPhone\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245m2 peers\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;78m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
    "\u001b[38;5;245mSonnet 5.5\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mlow\u001b[39m                                                                          \u001b[38;5;59mctx \u001b[39m\u001b[38;5;255m9.1%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mch \u001b[39m\u001b[38;5;255m98.4%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mout \u001b[39m\u001b[38;5;255m1.3k\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=80",
   "value": [
-   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m                        \u001b[38;5;245miPhone\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245m2 peers\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;179m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
+   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m                        \u001b[38;5;245miPhone\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245m2 peers\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;78m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
    "\u001b[38;5;245mSonnet 5.5\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mlow\u001b[39m                                  \u001b[38;5;59mctx \u001b[39m\u001b[38;5;255m9.1%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mch \u001b[39m\u001b[38;5;255m98.4%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mout \u001b[39m\u001b[38;5;255m1.3k\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=64",
   "value": [
-   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m        \u001b[38;5;245miPhone\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245m2 peers\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;179m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
+   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m        \u001b[38;5;245miPhone\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245m2 peers\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;78m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
    "\u001b[38;5;245mSonnet 5.5\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mlow\u001b[39m                  \u001b[38;5;59mctx \u001b[39m\u001b[38;5;255m9.1%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mch \u001b[39m\u001b[38;5;255m98.4%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mout \u001b[39m\u001b[38;5;255m1.3k\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=56",
   "value": [
-   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m         \u001b[38;5;245m2 peers\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;179m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
+   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m         \u001b[38;5;245m2 peers\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;78m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
    "\u001b[38;5;245mSonnet 5.5\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mlow\u001b[39m          \u001b[38;5;59mctx \u001b[39m\u001b[38;5;255m9.1%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mch \u001b[39m\u001b[38;5;255m98.4%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mout \u001b[39m\u001b[38;5;255m1.3k\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=48",
   "value": [
-   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m           \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;179m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
+   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m           \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;78m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
    "\u001b[38;5;245mSonnet 5.5\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mlow\u001b[39m  \u001b[38;5;59mctx \u001b[39m\u001b[38;5;255m9.1%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mch \u001b[39m\u001b[38;5;255m98.4%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mout \u001b[39m\u001b[38;5;255m1.3k\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=40",
   "value": [
-   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m   \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;179m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
+   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m   \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;78m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
    "\u001b[38;5;245mSonnet 5.5\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mlow\u001b[39m     \u001b[38;5;59mctx \u001b[39m\u001b[38;5;255m9.1%\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;59mch \u001b[39m\u001b[38;5;255m98.4%\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=30",
   "value": [
-   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m    \u001b[38;5;179m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
+   "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m    \u001b[38;5;78m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
    "\u001b[38;5;245mSonnet 5.5\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mlow\u001b[39m      \u001b[38;5;59mctx \u001b[39m\u001b[38;5;255m9.1%\u001b[39m"
   ]
  },
@@ -260,6 +260,10 @@
   ]
  },
  {
+  "step": "relay-connected timers",
+  "value": 0
+ },
+ {
   "step": "relay-waiting footer w=120",
   "value": [
    "\u001b[38;5;255m10.14_Slip\u001b[39m \u001b[38;5;140m●\u001b[39m \u001b[38;5;59m main\u001b[39m                                                                \u001b[38;5;245miPhone\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245m2 peers\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;245mbuild ok\u001b[39m \u001b[38;5;237m·\u001b[39m \u001b[38;5;179m●\u001b[39m \u001b[38;5;245mrelay\u001b[39m",
@@ -275,6 +279,10 @@
  },
  {
   "step": "relay-waiting timers",
+  "value": 0
+ },
+ {
+  "step": "relay-reconnected timers",
   "value": 0
  },
  {

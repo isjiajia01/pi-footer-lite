@@ -7,10 +7,11 @@
  * their border text while Pi continues to own their timers and cancellation.
  */
 
-import { CustomEditor } from "@earendil-works/pi-coding-agent";
+import { CustomEditor, type KeybindingsManager } from "@earendil-works/pi-coding-agent";
+import { CURSOR_MARKER, matchesKey, truncateToWidth, visibleWidth, type EditorTheme, type TUI } from "@earendil-works/pi-tui";
 import { paint } from "./paint.ts";
 import { bottomRule, topRule, type RuleInput } from "./rules.ts";
-import { activityHead, spinnerHead } from "./spinner.ts";
+import { activityHead, animateUserWait, spinnerHead, userWaitElapsed } from "./spinner.ts";
 import { redraw, S, tabColor } from "./state.ts";
 
 const ruleInput = (width: number, hidden: number): RuleInput => ({ width, hidden, base: tabColor(), bg: S.bg, p: paint });
@@ -25,8 +26,9 @@ export function renderTop(width: number, hidden: number, fallback: () => string,
 		const text = indicator?.message;
 		return typeof text === "string" && text ? topRule(rule, activityHead({ kind, text }, now)) : fallback();
 	}
-	if (S.waitingForUserSince !== undefined) {
-		return topRule(rule, activityHead({ kind: "user", text: "waiting for you" }, now - S.waitingForUserSince));
+	const waiting = userWaitElapsed();
+	if (waiting !== undefined) {
+		return topRule(rule, activityHead({ kind: "user", text: "waiting for you" }, waiting, paint, animateUserWait(waiting)));
 	}
 	if (!S.run.active && indicator && width > 0) return fallback();
 	return topRule(rule, S.run.active ? spinnerHead(S.run, now) : undefined);
@@ -37,9 +39,52 @@ export function renderBottom(width: number, hidden: number, fallback: () => stri
 }
 
 export class TabEditor extends CustomEditor {
-	constructor(tui: any, theme: any, keybindings: any) {
+	private suggestion?: string;
+	private readonly onInput?: () => void;
+
+	constructor(tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager, onInput?: () => void) {
 		super(tui, theme, keybindings, { embedWorkingStatus: true });
+		this.onInput = onInput;
 	}
+
+	setSuggestion(text?: string): void {
+		if (this.suggestion === text) return;
+		this.suggestion = text;
+		this.tui.requestRender();
+	}
+
+	private visibleSuggestion(): string | undefined {
+		return S.enabled && this.focused && this.suggestion && !this.capturesViewportInput && this.getText() === ""
+			? this.suggestion : undefined;
+	}
+
+	override handleInput(data: string): void {
+		this.onInput?.();
+		const suggestion = this.visibleSuggestion();
+		if (suggestion && (matchesKey(data, "right") || matchesKey(data, "tab"))) {
+			this.setSuggestion();
+			this.insertTextAtCursor(suggestion);
+			return;
+		}
+		if (suggestion && matchesKey(data, "escape")) {
+			this.setSuggestion();
+			return;
+		}
+		super.handleInput(data);
+	}
+
+	override render(width: number): string[] {
+		const lines = super.render(width);
+		const suggestion = this.visibleSuggestion();
+		if (!suggestion) return lines;
+		const i = lines.findIndex((line) => line.includes(CURSOR_MARKER));
+		if (i < 0) return lines;
+		const cursor = lines[i].trimEnd();
+		const room = width - visibleWidth(cursor) - this.getPaddingX();
+		if (room > 0) lines[i] = cursor + paint.tone("label", truncateToWidth(suggestion, room));
+		return lines;
+	}
+
 	override renderTopBorder(width: number, hiddenLineCount: number): string {
 		return renderTop(width, hiddenLineCount, () => super.renderTopBorder(width, hiddenLineCount), (this as any).workingStatusIndicator);
 	}
@@ -48,13 +93,7 @@ export class TabEditor extends CustomEditor {
 	}
 }
 
-export const tabEditorFactory = (tui: any, theme: any, kb: any) => { S.tui = tui; return new TabEditor(tui, theme, kb); };
-
-/**
- * The mounted main editor, found by duck typing (jiti module boundaries break instanceof
- * across extensions). Exactly one match or nothing: factories can be stateful (supi's later
- * calls create embedded, suggestion-less editors), so we never call them.
- */
+/** Find the mounted main editor by shape across jiti boundaries, without calling any factories. */
 type EditorMount = { editor: any; path: any[] };
 
 function findEditorMount(tui: any): EditorMount | undefined {

@@ -1,7 +1,7 @@
 # pi-footer-lite → tabline
 
-One pi extension that replaces the editor rules, the working spinner and the footer
-(this repo previously held `footer-lite`; it now also contains the former `claude-shimmer` fork).
+One pi extension for editor rules, the working spinner, the footer and optional next-prompt suggestions.
+This repo previously held `footer-lite` and now includes the former `claude-shimmer` fork.
 
 ```
 ── ✶ thinking · 18s · ↓ 54 tok ────────────────────────   top rule, spinner embedded
@@ -22,7 +22,15 @@ std · low         ctx 9.1% · ch 98.8% · out 13k · 212 tok/s
 Fallbacks: truecolor → 256 (3-step rule, static glyph) → 16 → `NO_COLOR`. `NO_MOTION=1` / `REDUCE_MOTION=1` or non-TTY uses a static spinner glyph and live status text. Set `PI_NERD_FONT=1|0` to force the branch icon (auto on Ghostty/WezTerm/iTerm/kitty).
 
 ## Cost
-Tabline uses one timer during an agent run or an animated input prompt (~18 fps with motion, 120 ms without). Pi supplies render ticks for retry, compaction, and branch summary. Rule strings are cached per width/color/background.
+Tabline uses one timer during an agent run (~18 fps with motion, one tick per 120 ms without). A blocking input prompt animates for up to 30 seconds, then keeps a static `waiting for you` label until you respond. With reduced motion the label is static from the start. Pi supplies render ticks for retry, compaction, and branch summary. Rule strings are cached per width/color/background.
+
+## Prompt suggestions
+
+With a suggestion model configured, Tabline can show a dim next-prompt preview in its empty editor after a successful reply. The draft names a concrete next step in the reply’s language. The model is prompted to leave the editor blank when the task is complete or the next step requires a choice or authorization. Press Tab or Right Arrow to insert the draft for editing, or Esc to dismiss it. Typing cancels a pending request and hides any visible draft.
+
+Set `promptSuggestions.model` to `provider/model-id` in `~/.pi/agent/supi/config.json`. A trusted project's `.pi/supi/config.json` can override it. The model must be in Pi's scoped model list. Set it to `disabled` to turn suggestions off. Reload Pi after editing the config. Existing SuPi prompt-suggestion settings carry over when you remove its standalone extension.
+
+Tabline sends up to the final 8,000 characters of the assistant's text to the configured model through Pi's model registry. The suggestion request runs in the background. The footer shows `generating suggestion…` while that request is pending.
 
 ## Structure and performance
 See `extensions/tabline/DESIGN.md` (modules, segment model, how to add a status segment). The default universal palette adapts the spinner and rule fade to the reported terminal background. Use `TABLINE_THEME=auto|light|dark` to select a full appearance palette. See `extensions/tabline/PERFORMANCE.md` for benchmarks. Tests: `npm test` (needs pi packages resolvable).

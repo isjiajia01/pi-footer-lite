@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import * as K from "../src/color.ts";
-import { makePainter } from "../src/paint.ts";
+import { renderTop } from "../src/editor.ts";
+import { makePainter, term } from "../src/paint.ts";
 import { headSeg } from "../src/rules.ts";
-import { ACTIVITY_ANIMATIONS, activityHead, beginTurn, endTool, finishResponse, onStreamEvent, resetRun, runLabels, spinnerHead, startTool, type ActivityKind } from "../src/spinner.ts";
+import { ACTIVITY_ANIMATIONS, activityHead, beginTurn, endTool, finishResponse, onStreamEvent, resetRun, runLabels, setWaitingForUser, spinnerHead, startRun, startTool, stopRun, type ActivityKind } from "../src/spinner.ts";
 import { S } from "../src/state.ts";
 
 const bg: K.RGB = [250, 247, 242];
@@ -93,6 +94,72 @@ test("a tool turn preserves the count, waits for all tool IDs and resets the req
  onStreamEvent(run, { type: "thinking_delta", delta: "x" }, 24530);
  finishResponse(run, 24540); // failed or aborted streams can omit thinking_end
  assert.equal(runLabels(run, 24540)[0].text, "working");
+});
+
+test("a blocking prompt stops repainting after 30 seconds and resumes the active run when closed", t => {
+ const originalMotion = term.motion;
+ let now = 0, renders = 0;
+ let tick: (() => void) | undefined;
+ const timer = { unref() {} };
+ t.mock.method(performance, "now", () => now);
+ t.mock.method(globalThis, "setInterval", (fn: () => void) => {
+  assert.equal(tick, undefined, "the run and prompt share one interval");
+  tick = fn;
+  return timer;
+ });
+ t.mock.method(globalThis, "clearInterval", (handle: unknown) => {
+  assert.equal(handle, timer);
+  tick = undefined;
+ });
+ const top = () => renderTop(80, 0, () => "fallback");
+ stopRun();
+ S.tui = { requestRender() { renders++; } };
+ try {
+  term.motion = true;
+  startRun({});
+  setWaitingForUser(true);
+  const before = renders;
+  now = 29_999;
+  tick?.();
+  assert.ok(tick);
+  assert.equal(renders, before + 1);
+  now = 30_000;
+  tick?.();
+  assert.equal(tick, undefined);
+  assert.equal(renders, before + 2, "one final render switches to the static label");
+  assert.ok(S.run.active);
+  const still = top();
+  assert.match(unpaint(still), /◍ waiting for you/u);
+  now += 1_234;
+  assert.equal(top(), still);
+  setWaitingForUser(true);
+  assert.equal(tick, undefined, "the same prompt keeps its original deadline");
+  setWaitingForUser(false);
+  assert.ok(tick);
+  assert.match(unpaint(top()), /working/u);
+
+  term.motion = false;
+  setWaitingForUser(true);
+  assert.equal(tick, undefined);
+  assert.match(unpaint(top()), /◍ waiting for you/u);
+  setWaitingForUser(false);
+  assert.ok(tick);
+
+  stopRun();
+  term.motion = true;
+  setWaitingForUser(true);
+  assert.ok(tick, "a new idle prompt animates again");
+  now += 30_000;
+  tick?.();
+  assert.equal(tick, undefined);
+  setWaitingForUser(false);
+  assert.equal(tick, undefined, "closing a prompt while idle leaves no interval");
+ } finally {
+  stopRun();
+  setWaitingForUser(false);
+  term.motion = originalMotion;
+  S.tui = undefined;
+ }
 });
 
 test("the glyph animates while the border text shows only the current activity and metrics", () => {

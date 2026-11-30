@@ -8,8 +8,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { parseArgs, scan, type Report } from "./tune-scan.ts";
-import { formatReport } from "./tune.ts";
+import type { Report } from "./tune-scan.ts";
 
 export const INTERVAL_MS = 14 * 86400000;
 /** Deferral past the first frames: the scan must never compete with startup rendering. */
@@ -99,13 +98,19 @@ async function load(): Promise<AutoState | undefined> {
 	} catch { return undefined; }
 }
 
+async function scanDefaults(): Promise<Report> {
+	const [{ scanInWorker }, { parseArgs }] = await Promise.all([import("./tune-background.ts"), import("./tune-options.ts")]);
+	return scanInWorker(parseArgs(""));
+}
+
 export async function autoCheck(ctx: any, deps: AutoDeps = {}): Promise<AutoResult> {
 	const now = deps.now?.() ?? Date.now();
 	const previous = await load();
 	if (!isDue(previous, now)) return { due: false, notes: [] };
 	let state: AutoState, text = "", notes: string[];
 	try {
-		const report = await (deps.runScan ? deps.runScan() : scan(parseArgs("")));
+		const { formatReport } = await import("./tune.ts");
+		const report = await (deps.runScan ? deps.runScan() : scanDefaults());
 		text = formatReport(report);
 		state = summarize(report, now);
 		notes = review(previous, state, report.snippet);

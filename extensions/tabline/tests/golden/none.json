@@ -260,6 +260,10 @@
   ]
  },
  {
+  "step": "relay-connected timers",
+  "value": 0
+ },
+ {
   "step": "relay-waiting footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                iPhone · 2 peers · build ok · ● relay",
@@ -275,6 +279,10 @@
  },
  {
   "step": "relay-waiting timers",
+  "value": 0
+ },
+ {
+  "step": "relay-reconnected timers",
   "value": 0
  },
  {

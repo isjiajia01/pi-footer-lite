@@ -3,8 +3,8 @@
  * (animated glyph + a shimmered activity label) that rules.ts embeds into the top rule.
  * Shimmer derived from pi-claude-shimmer 1.0.7 (MIT, ouzhenkun — see LICENSE).
  *
- * One frame timer serves active runs and animated input prompts (55 ms with motion,
- * 120 ms without). Pi's Working loader is hidden with setWorkingIndicator({frames: []}).
+ * One frame timer serves active runs and the first 30 seconds of an animated input prompt.
+ * Pi's Working loader is hidden with setWorkingIndicator({frames: []}).
  */
 
 import { basename } from "node:path";
@@ -60,6 +60,7 @@ const TOOL_ACTIONS = new Map<string, ToolActivity>([
 ]);
 const TEST_COMMAND = /^(?:(?:npm|pnpm|yarn|bun|cargo|go|swift)[ \t]+test|node[ \t]+--test|vitest|jest|pytest)(?:[ \t]+[\w./:@=+-]+)*$/;
 export const FRAME_MS = term.motion ? 55 : 120; // ~18fps with motion
+const USER_PROMPT_MOTION_MS = 30_000;
 
 const pick = <X,>(a: X[]) => a[Math.floor(Math.random() * a.length)];
 let shimmerRevision = -1;
@@ -104,15 +105,28 @@ export function stopRun(): void {
 }
 
 export function setWaitingForUser(waiting: boolean): void {
-	S.waitingForUserSince = waiting ? S.waitingForUserSince ?? Date.now() : undefined;
+	S.waitingForUserSince = waiting ? S.waitingForUserSince ?? performance.now() : undefined;
 	syncFrameTimer();
 	redraw();
 }
 
+export function userWaitElapsed(): number | undefined {
+	return S.waitingForUserSince === undefined ? undefined : performance.now() - S.waitingForUserSince;
+}
+
+export function animateUserWait(elapsed: number): boolean {
+	return term.motion && elapsed < USER_PROMPT_MOTION_MS;
+}
+
 function syncFrameTimer(): void {
-	const live = S.enabled && (S.run.active || (term.motion && S.waitingForUserSince !== undefined));
+	const elapsed = userWaitElapsed();
+	const live = S.enabled && (elapsed === undefined ? S.run.active : animateUserWait(elapsed));
 	if (live && !frameTimer) {
-		frameTimer = setInterval(() => { if (S.run.active) easeShown(S.run); redraw(); }, FRAME_MS);
+		frameTimer = setInterval(() => {
+			if (S.waitingForUserSince !== undefined) syncFrameTimer();
+			if (frameTimer && S.run.active) easeShown(S.run);
+			redraw();
+		}, FRAME_MS);
 		frameTimer.unref?.();
 	} else if (!live && frameTimer) {
 		clearInterval(frameTimer);

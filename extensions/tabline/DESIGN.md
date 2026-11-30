@@ -100,15 +100,15 @@ If the pinned pieces alone still don't fit, the line is truncated.
 | 2 | right | 0 ctx (PINNED) · 10 cache (20) · 20 out (10) · 30 tok/s (PINNED) |
 
 Thresholds: ctx turns warn at 60% or more and error at 85% or more. Cache hit turns warn below
-50% and error below 20%. tok/s is coral while the agent runs. The relay dot is green when OK,
-red on disconnect/offline/error/fail/closed/lost, and pulsing amber on waiting/pair/connect/retry
-(OKLab L−0.25, 1200ms sine).
+50% and error below 20%. tok/s is coral while the agent runs. A connected relay has a
+static green dot. The dot is red on disconnect/offline/error/fail/closed/lost and pulses amber
+while waiting, pairing, connecting, reconnecting, or retrying (OKLab L−0.25, 1200ms sine).
 
 ## Cost model (invariants)
 
 - No timers while idle/focused **and no segment reports `live`**. The footer and rules render
   only when pi asks. A waiting relay can keep its pulse interval alive while the agent is idle.
-- `spinner.ts` runs one shared interval while the agent is active or a blocking prompt is animating. It runs at 55 ms with motion and 120 ms without.
+- `spinner.ts` runs one shared interval while the agent is active or a blocking prompt is animating. It runs at 55 ms with motion and 120 ms without. A blocking prompt stops that interval after 30 seconds, or immediately with reduced motion. The editor keeps a static waiting label, and the interval resumes when the prompt closes during an active run.
   Each `turn_start` begins the request phase. The run continues until `agent_settled`, including automatic retries and queued continuations.
   A non-empty reasoning delta starts the thinking phase. Stream events and message completion move it through response and tool preparation. Active tool call IDs preserve the tool indicator across overlapping calls. A blocking extension prompt temporarily shows `waiting for you`.
   Activities select a single-column animation from `cli-spinners`. A highlight crosses the status label every 2 s. Elapsed time and token text keep their regular color. Reduced motion uses a static icon and label.

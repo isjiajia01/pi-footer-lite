@@ -35,6 +35,7 @@ env.TMPDIR = fs.mkdtempSync(path.join(os.tmpdir(), "tabline-reg-")); // isolated
 
 let NOW = 1_700_000_000_000;
 Date.now = () => NOW;
+performance.now = () => NOW - 1_700_000_000_000;
 Math.random = () => 0.3;
 
 type Timer = { fn: () => void; ms: number };
@@ -150,11 +151,15 @@ statuses = new Map([
 	["remote-pi:relay", "connected"],
 ]);
 footerAt("statuses");
-for (const [label, relay] of [["waiting", "waiting for pair"], ["error", "disconnected"]] as const) {
-	statuses.set("remote-pi:relay", relay);
-	footerAt(`relay-${label}`, [120, 40]);
-	rec(`relay-${label} timers`, timers.size);
-}
+rec("relay-connected timers", timers.size);
+statuses.set("remote-pi:relay", "waiting for pair");
+footerAt("relay-waiting", [120, 40]);
+rec("relay-waiting timers", timers.size);
+statuses.set("remote-pi:relay", "connected");
+rec("relay-reconnected timers", (footer.render(120), timers.size));
+statuses.set("remote-pi:relay", "disconnected");
+footerAt("relay-error", [120, 40]);
+rec("relay-error timers", timers.size);
 statuses.delete("remote-pi:relay");
 rec("relay gone timers (after one render)", (footer.render(120), timers.size));
 for (const s of ["📡 host (1)", "📡 local (0)", "weird session text"]) {

@@ -123,8 +123,24 @@ test("segment registry: claims hide raw statuses; extra segments slot in by orde
 	const [l1, l2] = renderLines(f, P, buildSegments([extra])).lines;
 	assert.ok(l1.endsWith("bar · ● relay"));
 	assert.ok(l2.endsWith("out 13k · X · 212 tok/s"));
-	assert.equal(renderLines(frame({ statuses: new Map([["remote-pi:relay", "waiting"]]) }), P).live, true);
 	assert.equal(renderLines(frame(), P).live, false);
+});
+
+test("relay pulses during connection attempts and stops once connected", () => {
+	const painter = makePainter("truecolor");
+	for (const [status, tone, live] of [
+		["Relay: Connected (1 peer)", "ok", false],
+		["connecting to relay", "warn", true],
+		["reconnecting…", "warn", true],
+		["waiting for pair", "warn", true],
+		["disconnected", "error", false],
+		["reconnect failed", "error", false],
+	] as const) {
+		const statuses = new Map([["remote-pi:relay", status]]);
+		const still = renderLines(frame({ statuses }), painter);
+		assert.ok(still.lines[0].includes(painter.tone(tone, "●")), status);
+		assert.equal(renderLines(frame({ statuses, motion: true }), painter).live, live, status);
+	}
 });
 
 test("push status: parser, rendering, claimed key", () => {

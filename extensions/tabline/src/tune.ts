@@ -1,4 +1,6 @@
-import { scan, parseArgs, type Report } from './tune-scan.ts';
+import { scanInWorker } from './tune-background.ts';
+import { parseArgs } from './tune-options.ts';
+import type { Report } from './tune-scan.ts';
 const n = (v: number | undefined) => v !== undefined && Number.isFinite(v) ? Math.round(v).toLocaleString('en-US') : 'N/A';
 const safe = (v: string) => v.replace(/[\x00-\x1f\x7f]/g, '');
 export function formatReport(report: Report): string {
@@ -55,12 +57,12 @@ export async function runTune(args: string, ctx: any): Promise<void> {
  try {
   const options = parseArgs(args);
   if (ctx.isIdle && !ctx.isIdle()) { ctx.ui.notify('Run /tune when the agent is idle.', 'info'); return; }
-  const report = await scan(options), text = formatReport(report);
+  const report = await scanInWorker(options), text = formatReport(report);
   if (ctx.hasUI && typeof ctx.ui.editor === 'function') await ctx.ui.editor('Tuning advisor · copy snippet; close to return', text);
   else if (ctx.mode === 'rpc') ctx.ui.notify(text, 'info');
   else process.stdout.write(text + '\n');
  } catch (error) {
-  // scan() errors are sanitized; never print source file contents.
+  // Worker errors are sanitized before reaching the viewer.
   ctx.ui.notify(error instanceof Error ? error.message : 'Tuning scan failed.', 'error');
  }
 }

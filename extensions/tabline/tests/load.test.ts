@@ -225,3 +225,130 @@ test("own editor path: TabEditor (real CustomEditor) draws our rules, pi's borde
 	assert.notEqual(on[0], off[0]);
 	assert.equal(on[0].replace(/\x1b\[[0-9;]*m/g, ""), "─".repeat(40));
 });
+
+test("built-in suggestions use the settled reply and stay in the main editor", async () => {
+	const agentDir = fs.mkdtempSync(path.join(regTmp, "suggestions-"));
+	fs.mkdirSync(path.join(agentDir, "supi"));
+	fs.writeFileSync(path.join(agentDir, "supi", "config.json"), '{"promptSuggestions":{"model":"test/flash"}}');
+	const pkg = fs.realpathSync(path.join(here, "..", "..", "..", "node_modules", "@earendil-works", "pi-coding-agent"));
+	const loader = await import(pathToFileURL(path.join(pkg, "dist", "core", "extensions", "loader.js")).href);
+	const { visibleWidth } = await import("@earendil-works/pi-tui");
+	const { extensions, errors } = await loader.loadExtensions([entry], here);
+	assert.deepEqual(errors, []);
+	const oldDir = process.env.PI_CODING_AGENT_DIR;
+	process.env.PI_CODING_AGENT_DIR = agentDir;
+	const model = { provider: "test", id: "flash" };
+	const tui = { children: [] as any[], terminal: { rows: 40, columns: 80 }, requestRender() {} };
+	const id = (text: string) => text;
+	const theme = { borderColor: id, selectList: { selectedPrefix: id, selectedText: id, description: id, scrollInfo: id, noMatch: id } };
+	const keys = { matches: () => false, getKeys: () => [] };
+	let factory: any;
+	let editor: any;
+	let submits = 0;
+	let requests = 0;
+	let status: string | undefined;
+	let sent: unknown;
+	let signal: AbortSignal | undefined;
+	let configuredModel: unknown;
+	let resolve: (value: unknown) => void = () => {};
+	const ctx = {
+		mode: "tui", cwd: agentDir, isProjectTrusted: () => false,
+		sessionManager: { getSessionId: () => "test-session", getEntries: () => [] },
+		scopedModels: [{ model }],
+		modelRegistry: { streamSimple(requested: unknown, body: any, options: any) {
+			requests++;
+			configuredModel = requested;
+			sent = JSON.parse(body.messages[0].content[0].text);
+			signal = options.signal;
+			return { result: () => new Promise(resolveResult => { resolve = resolveResult; }) };
+		} },
+		ui: {
+			setFooter() {}, notify() {}, onTerminalInput: () => () => {},
+			getEditorComponent: () => factory,
+			getEditorText: () => editor.getText(),
+			setStatus: (_key: string, value: string | undefined) => { status = value; },
+			setEditorComponent(next: any) {
+				factory = next;
+				if (!next) return;
+				editor = next(tui, theme, keys);
+				editor.focused = true;
+				editor.onSubmit = () => { submits++; };
+				tui.children = [editor];
+			},
+		},
+	};
+	const emit = async (type: string, event = {}) => {
+		for (const handler of extensions[0].handlers.get(type) ?? []) await handler(event, ctx);
+	};
+	const reply = { role: "assistant", stopReason: "stop", content: [{ type: "thinking", thinking: "private" }, { type: "text", text: `Drop${"x".repeat(8_000)}@file` }] };
+	const settle = async () => {
+		await emit("agent_end", { messages: [reply] });
+		await emit("agent_settled", { aborted: false });
+	};
+	const deliver = async (text: string) => {
+		resolve({ stopReason: "stop", content: [{ type: "text", text }] });
+		await new Promise(setImmediate);
+	};
+	try {
+		await emit("session_start");
+		await settle();
+		assert.equal(configuredModel, model);
+		assert.deepEqual(sent, { assistantReply: `${"x".repeat(7_995)}\u200B@file` });
+		assert.equal(status, "generating suggestion…");
+		const embedded = factory(tui, theme, keys);
+		embedded.focused = true;
+		embedded.handleInput("x");
+		assert.equal(signal?.aborted, false, "embedded editors do not own suggestions");
+		await deliver("\x1b[31m“直接继续，跑一下测试”\x1b[0m");
+		assert.equal(status, undefined);
+		const preview = () => editor.render(40).join("\n");
+		assert.match(preview(), /直接继续/u);
+		assert.ok(editor.render(12).every((line: string) => visibleWidth(line) <= 12));
+		assert.equal(editor.getText(), "");
+		editor.setText("draft");
+		assert.doesNotMatch(preview(), /直接继续/u);
+		editor.setText("");
+		assert.match(preview(), /直接继续/u);
+		editor.handleInput("\t");
+		assert.equal(editor.getText(), "直接继续，跑一下测试");
+		assert.equal(submits, 0);
+		editor.setText("");
+		await settle();
+		await deliver("Dismiss me");
+		editor.handleInput("\x1b");
+		assert.doesNotMatch(preview(), /Dismiss me/u);
+		await settle();
+		editor.handleInput("x");
+		assert.equal(signal?.aborted, true);
+		assert.equal(status, undefined);
+		await deliver("Stale suggestion");
+		editor.setText("");
+		assert.doesNotMatch(preview(), /Stale suggestion/u);
+		await settle();
+		await deliver("Use the right arrow");
+		editor.handleInput("\x1b[C");
+		assert.equal(editor.getText(), "Use the right arrow");
+		editor.setText("");
+		await settle();
+		await emit("session_tree");
+		assert.equal(signal?.aborted, true);
+		await deliver("Wrong branch");
+		assert.doesNotMatch(preview(), /Wrong branch/u);
+		for (const invalid of ["NO_SUGGESTION", "建议：跑测试", "Run the first test.\nRun the second test.", "中".repeat(61)]) {
+			await settle();
+			await deliver(invalid);
+			editor.handleInput("\t");
+			assert.equal(editor.getText(), "", `invalid draft was displayed: ${invalid}`);
+		}
+		const beforeAbortedRun = requests;
+		await emit("agent_end", { messages: [reply] });
+		await emit("agent_settled", { aborted: true });
+		assert.equal(requests, beforeAbortedRun);
+		ctx.scopedModels.length = 0;
+		await settle();
+		assert.equal(requests, beforeAbortedRun);
+	} finally {
+		await emit("session_shutdown");
+		if (oldDir === undefined) delete process.env.PI_CODING_AGENT_DIR; else process.env.PI_CODING_AGENT_DIR = oldDir;
+	}
+});

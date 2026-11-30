@@ -14,22 +14,34 @@
  * Shimmer derived from pi-claude-shimmer (MIT, ouzhenkun — see LICENSE).
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { AgentEndEvent, ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { pulse } from "./src/animate.ts";
-import { attachBorders, detachBorders, tabEditorFactory } from "./src/editor.ts";
+import { attachBorders, detachBorders, TabEditor } from "./src/editor.ts";
 import { footerFactory } from "./src/footer.ts";
 import { probeMagpieRoute, stopMagpieProbe } from "./src/magpie.ts";
 import { paint } from "./src/paint.ts";
 import { beginTurn, doneMessage, endTool, finishResponse, onStreamEvent, setWaitingForUser, startRun, startTool, stopRun, streamPhase, toolActivity } from "./src/spinner.ts";
 import { redraw, S } from "./src/state.ts";
 import { addMessage, type Msg } from "./src/stats.ts";
+import { createPromptSuggestions } from "./src/suggestions.ts";
 import { resolveTab, unregisterTab } from "./src/tab.ts";
 import { startFocusReporting, stopBackgroundTracking, stopFocusReporting } from "./src/terminal.ts";
 import { createTimeline } from "./src/timeline.ts";
 
 export default function tabline(pi: ExtensionAPI) {
 	/** The editor factory we installed (only when no other extension owned the editor). */
-	let ownFactory: unknown;
+	let ownFactory: Parameters<ExtensionUIContext["setEditorComponent"]>[0];
+	let mainEditor: TabEditor | undefined;
+	let lastReply: Extract<AgentEndEvent["messages"][number], { role: "assistant" }> | undefined;
+	let activeSideRuns = 0;
+	const suggestions = createPromptSuggestions();
+	const clearSuggestion = () => {
+		lastReply = undefined;
+		suggestions.cancel();
+		mainEditor?.setSuggestion();
+	};
+	pi.events?.on("supi:side-run:start", () => { activeSideRuns++; });
+	pi.events?.on("supi:side-run:end", () => { activeSideRuns = Math.max(0, activeSideRuns - 1); });
 	let hidesThinkingLabel = false;
 	const timeline = createTimeline();
 	let inspecting = false;
@@ -44,7 +56,9 @@ export default function tabline(pi: ExtensionAPI) {
 		detachBorders();
 		if (ctx && ownFactory && ctx.ui.getEditorComponent?.() === ownFactory) ctx.ui.setEditorComponent(undefined);
 		if (ctx) {
+			clearSuggestion();
 			ownFactory = undefined;
+			mainEditor = undefined;
 			if (hidesThinkingLabel) ctx.ui.setHiddenThinkingLabel?.();
 			hidesThinkingLabel = false;
 		}
@@ -59,8 +73,17 @@ export default function tabline(pi: ExtensionAPI) {
 		resolveTab(String(ctx.cwd ?? process.cwd()));
 		ctx.ui.setFooter(footerFactory(ctx));
 		if (!ctx.ui.getEditorComponent?.()) {
-			ownFactory = tabEditorFactory;
-			ctx.ui.setEditorComponent(tabEditorFactory);
+			let isMain = true;
+			ownFactory = (tui, theme, keybindings) => {
+				const editor = new TabEditor(tui, theme, keybindings, isMain ? suggestions.cancel : undefined);
+				if (isMain) {
+					isMain = false;
+					S.tui = tui;
+					mainEditor = editor;
+				}
+				return editor;
+			};
+			ctx.ui.setEditorComponent(ownFactory);
 		}
 		attachBorders(true);
 		if (ctx.ui.setHiddenThinkingLabel && !hidesThinkingLabel) {
@@ -70,8 +93,8 @@ export default function tabline(pi: ExtensionAPI) {
 		startFocusReporting(ctx.ui, S.tui);
 	};
 
-	// The biweekly /tune check rides on session_start: the module loads lazily and its own
-	// one-shot timer defers the scan, so a not-due start costs one dynamic import + read.
+	// A lightweight scheduler checks the saved state after startup. Only a due check
+	// loads the advisor and starts its worker.
 	const autoTune = (ctx: any) => {
 		void import("./src/tune-auto.ts").then((m) => m.scheduleAutoTune(ctx)).catch(() => {});
 	};
@@ -79,6 +102,9 @@ export default function tabline(pi: ExtensionAPI) {
 	// ─── session lifecycle ───────────────────────────────────────────
 	pi.on("session_start", (_e, ctx) => {
 		timeline.reset();
+		clearSuggestion();
+		activeSideRuns = 0;
+		if (ctx.mode === "tui") suggestions.configure(ctx);
 		if (S.enabled) install(ctx);
 		S.stats.dirty = true;
 		if (S.enabled) {
@@ -98,7 +124,7 @@ export default function tabline(pi: ExtensionAPI) {
 		S.tui = undefined;
 	});
 	const markDirty = () => { S.stats.dirty = true; };
-	pi.on("session_tree", markDirty);
+	pi.on("session_tree", () => { clearSuggestion(); markDirty(); });
 	pi.on("session_before_compact", ({ reason }) => {
 		timeline.startInterruption("compaction", reason === "overflow" ? "compacting after context overflow" : "compacting context");
 	});
@@ -116,6 +142,7 @@ export default function tabline(pi: ExtensionAPI) {
 	};
 	let stopReason: string | undefined;
 	pi.on("agent_start", (event, ctx) => {
+		clearSuggestion();
 		stopReason = undefined;
 		if (ctx.mode === "tui" && S.enabled) timeline.start();
 		beginRun(event, ctx);
@@ -174,6 +201,7 @@ export default function tabline(pi: ExtensionAPI) {
 		probeMagpieRoute(ctx);
 		timeline.working();
 		const last = event.messages.findLast((message) => message.role === "assistant");
+		if (mainEditor) lastReply = last;
 		stopReason = last?.stopReason;
 		if (S.run.active) finishResponse(S.run, Date.now());
 		else redraw();
@@ -183,12 +211,18 @@ export default function tabline(pi: ExtensionAPI) {
 	});
 	pi.on("agent_settled", (event, ctx) => {
 		timeline.settle(event.aborted ? "aborted" : stopReason === "error" ? "error" : "completed");
-		if (!S.run.active) return;
-		const elapsed = Date.now() - S.run.start;
-		const outTokens = S.run.out;
-		stopRun();
-		redraw();
-		ctx.ui.notify(paint.tone("label", doneMessage(event.aborted ? "aborted" : stopReason, elapsed, outTokens)), "info");
+		if (S.run.active) {
+			const elapsed = Date.now() - S.run.start;
+			const outTokens = S.run.out;
+			stopRun();
+			redraw();
+			ctx.ui.notify(paint.tone("label", doneMessage(event.aborted ? "aborted" : stopReason, elapsed, outTokens)), "info");
+		}
+		const reply = lastReply;
+		lastReply = undefined;
+		if (!event.aborted && stopReason !== "error" && !activeSideRuns && reply && mainEditor && ctx.ui.getEditorComponent() === ownFactory) {
+			void suggestions.start(ctx, mainEditor, reply);
+		}
 	});
 
 	// The advisor has no startup scan or event hooks; even its modules load on demand.

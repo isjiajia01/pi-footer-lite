@@ -65,7 +65,7 @@ Prior art read (no installation): [pi-auto-compact 1.3.1](https://github.com/Cha
 
 ## Automatic check
 
-`session_start` starts a biweekly run of the same scan when tabline is enabled, the session is a TUI, the process is not a subagent child (`PI_SUBAGENT_CHILD=1`), and the last run is 14+ days old. `TABLINE_AUTOTUNE=0` turns it off. The module is imported on demand and an unref'd one-shot timer defers the work past startup, so the first frames never wait on the scan. There is no daemon: nothing happens between sessions, and a session that is never started never checks.
+`session_start` starts a biweekly run of the same scan when tabline is enabled, the session is a TUI, the process is not a subagent child (`PI_SUBAGENT_CHILD=1`), and the last run is 14+ days old. `TABLINE_AUTOTUNE=0` turns it off. An unref’d one-shot timer defers the state check past startup. When the check is due, it starts a short-lived worker thread to discover session files, parse records and run the simulation. `/tune` uses the same worker. Pi receives the report data for display or saving, and the worker exits. The standalone CLI scans in its own process.
 
 Two files live under `~/.cache/agent-runtime/pi-autotune/`:
 
@@ -84,6 +84,8 @@ The first run ever only records a baseline; it may notify on a winner or a failu
 Measured 2026-11-14 on the owner's corpus: cold lazy module load 35 ms inside the deferred timer, not-due check 0.06–0.21 ms (median 0.08 ms: one state read, no scan), due run 0.41 s wall for 3,001 calls / 58.5 MiB, writing a 1.2 KiB state and a 7.4 KiB report. That run produced no notice: snippet `{}`, no previous summary, no discrepancy above 5%.
 
 ## Verification
+
+On 2026-11-30, seven alternating runs per variant used the same local sample of 99 files, 111.8 MiB and 6,533 calls on Node 26.4.0. Both variants produced identical report data. With 1 ms event-loop sampling, the largest observed delay on the main thread fell from 13.10 ms to 1.99 ms. Median main-thread CPU time fell from 293.09 ms to 4.19 ms, and median elapsed time rose from 418.78 ms to 491.80 ms. The timing includes worker startup and report formatting. The benchmark ran in a standalone Node process.
 
 `tune.test.ts` covers exact billing math, context tiers, strict trigger equality, summary/cold rewrite cost, inadequate data, a robust positive recommendation, disabled compaction, fork deduplication, incomplete/corrupt/oversized records, non-Pi sessions, invalid arguments, missing prices, secret redaction, and unchanged settings. `tune-auto.test.ts` covers the 14-day gate, the state summary, each notify rule, the silent cases, failure handling, the non-TUI/subagent/opt-out skips, and a real `session_start` through `index.ts` that writes state from a fixture corpus without touching the real one. `load.test.ts` invokes `/tune` through Pi's actual loader and verifies the dialog receives a copyable snippet with no model turn. Existing golden outputs change only to include the new registered command; footer/spinner rendering and timers are unchanged.
 

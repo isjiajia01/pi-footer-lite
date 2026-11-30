@@ -41,7 +41,7 @@ export const PEER_KEY = "remote-pi:peer-active";
 export type RelayState = "ok" | "waiting" | "error";
 export function relayState(text: string): RelayState {
 	if (/disconnect|offline|error|fail|closed|lost/i.test(text)) return "error";
-	if (/waiting|pair|connect|retry/i.test(text)) return "waiting";
+	if (/waiting|pair|retry|\b(?:re)?connect(?:ing)?\b/i.test(text)) return "waiting";
 	return "ok";
 }
 

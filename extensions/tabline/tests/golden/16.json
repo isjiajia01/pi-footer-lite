@@ -199,49 +199,49 @@
  {
   "step": "statuses footer w=120",
   "value": [
-   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m                                                                \u001b[90miPhone\u001b[39m \u001b[90m·\u001b[39m \u001b[90m2 peers\u001b[39m \u001b[90m·\u001b[39m \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[93m●\u001b[39m \u001b[90mrelay\u001b[39m",
+   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m                                                                \u001b[90miPhone\u001b[39m \u001b[90m·\u001b[39m \u001b[90m2 peers\u001b[39m \u001b[90m·\u001b[39m \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[92m●\u001b[39m \u001b[90mrelay\u001b[39m",
    "\u001b[90mSonnet 5.5\u001b[39m \u001b[90m·\u001b[39m \u001b[90mlow\u001b[39m                                                                          \u001b[90mctx \u001b[39m\u001b[39m9.1%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mch \u001b[39m\u001b[39m98.4%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mout \u001b[39m\u001b[39m1.3k\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=80",
   "value": [
-   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m                        \u001b[90miPhone\u001b[39m \u001b[90m·\u001b[39m \u001b[90m2 peers\u001b[39m \u001b[90m·\u001b[39m \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[93m●\u001b[39m \u001b[90mrelay\u001b[39m",
+   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m                        \u001b[90miPhone\u001b[39m \u001b[90m·\u001b[39m \u001b[90m2 peers\u001b[39m \u001b[90m·\u001b[39m \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[92m●\u001b[39m \u001b[90mrelay\u001b[39m",
    "\u001b[90mSonnet 5.5\u001b[39m \u001b[90m·\u001b[39m \u001b[90mlow\u001b[39m                                  \u001b[90mctx \u001b[39m\u001b[39m9.1%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mch \u001b[39m\u001b[39m98.4%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mout \u001b[39m\u001b[39m1.3k\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=64",
   "value": [
-   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m        \u001b[90miPhone\u001b[39m \u001b[90m·\u001b[39m \u001b[90m2 peers\u001b[39m \u001b[90m·\u001b[39m \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[93m●\u001b[39m \u001b[90mrelay\u001b[39m",
+   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m        \u001b[90miPhone\u001b[39m \u001b[90m·\u001b[39m \u001b[90m2 peers\u001b[39m \u001b[90m·\u001b[39m \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[92m●\u001b[39m \u001b[90mrelay\u001b[39m",
    "\u001b[90mSonnet 5.5\u001b[39m \u001b[90m·\u001b[39m \u001b[90mlow\u001b[39m                  \u001b[90mctx \u001b[39m\u001b[39m9.1%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mch \u001b[39m\u001b[39m98.4%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mout \u001b[39m\u001b[39m1.3k\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=56",
   "value": [
-   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m         \u001b[90m2 peers\u001b[39m \u001b[90m·\u001b[39m \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[93m●\u001b[39m \u001b[90mrelay\u001b[39m",
+   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m         \u001b[90m2 peers\u001b[39m \u001b[90m·\u001b[39m \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[92m●\u001b[39m \u001b[90mrelay\u001b[39m",
    "\u001b[90mSonnet 5.5\u001b[39m \u001b[90m·\u001b[39m \u001b[90mlow\u001b[39m          \u001b[90mctx \u001b[39m\u001b[39m9.1%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mch \u001b[39m\u001b[39m98.4%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mout \u001b[39m\u001b[39m1.3k\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=48",
   "value": [
-   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m           \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[93m●\u001b[39m \u001b[90mrelay\u001b[39m",
+   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m           \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[92m●\u001b[39m \u001b[90mrelay\u001b[39m",
    "\u001b[90mSonnet 5.5\u001b[39m \u001b[90m·\u001b[39m \u001b[90mlow\u001b[39m  \u001b[90mctx \u001b[39m\u001b[39m9.1%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mch \u001b[39m\u001b[39m98.4%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mout \u001b[39m\u001b[39m1.3k\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=40",
   "value": [
-   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m   \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[93m●\u001b[39m \u001b[90mrelay\u001b[39m",
+   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m   \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[92m●\u001b[39m \u001b[90mrelay\u001b[39m",
    "\u001b[90mSonnet 5.5\u001b[39m \u001b[90m·\u001b[39m \u001b[90mlow\u001b[39m     \u001b[90mctx \u001b[39m\u001b[39m9.1%\u001b[39m \u001b[90m·\u001b[39m \u001b[90mch \u001b[39m\u001b[39m98.4%\u001b[39m"
   ]
  },
  {
   "step": "statuses footer w=30",
   "value": [
-   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m    \u001b[93m●\u001b[39m \u001b[90mrelay\u001b[39m",
+   "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m    \u001b[92m●\u001b[39m \u001b[90mrelay\u001b[39m",
    "\u001b[90mSonnet 5.5\u001b[39m \u001b[90m·\u001b[39m \u001b[90mlow\u001b[39m      \u001b[90mctx \u001b[39m\u001b[39m9.1%\u001b[39m"
   ]
  },
@@ -260,6 +260,10 @@
   ]
  },
  {
+  "step": "relay-connected timers",
+  "value": 0
+ },
+ {
   "step": "relay-waiting footer w=120",
   "value": [
    "\u001b[39m10.14_Slip\u001b[39m \u001b[35m●\u001b[39m \u001b[90m main\u001b[39m                                                                \u001b[90miPhone\u001b[39m \u001b[90m·\u001b[39m \u001b[90m2 peers\u001b[39m \u001b[90m·\u001b[39m \u001b[90mbuild ok\u001b[39m \u001b[90m·\u001b[39m \u001b[93m●\u001b[39m \u001b[90mrelay\u001b[39m",
@@ -275,6 +279,10 @@
  },
  {
   "step": "relay-waiting timers",
+  "value": 0
+ },
+ {
+  "step": "relay-reconnected timers",
   "value": 0
  },
  {

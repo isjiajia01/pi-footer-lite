@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { weighted, simulate, analyze, usage, type Sample, type Usage } from '../src/tune-replay.ts';
 import { scan, parseArgs, LIMITS } from '../src/tune-scan.ts';
+import { scanInWorker } from '../src/tune-background.ts';
 import { formatReport, runTune } from '../src/tune.ts';
 
 const u = (input: number, cacheRead = 0, output = 0, cacheWrite = 0): Usage => ({ input, cacheRead, output, cacheWrite });
@@ -79,7 +80,10 @@ test('streams synthetic Pi session, detects compaction, excludes errors and fork
  // The newest fork can consume the first response identity. Use an older fork so
  // the original session supplies the complete calibration in a second run.
  await utimes(join(dir, 'sessions/project/fork.jsonl'), new Date(now - 20000), new Date(now - 20000));
- const ordered = await scan({ agentDir: dir, days: 30, sessions: 100, now });
+ const options = { agentDir: dir, days: 30, sessions: 100, now };
+ const { performance: _directPerf, ...ordered } = await scan(options);
+ const { performance: _workerPerf, ...background } = await scanInWorker(options);
+ assert.deepEqual(background, ordered);
  assert.equal(ordered.results[0].calibration, 1);
  assert.equal(ordered.results[0].reserve, 800000);
  assert.deepEqual(report.snippet, {});
@@ -107,7 +111,7 @@ test('strict argument limits, empty sample, invalid configuration does not discl
  const report = await scan({ agentDir: dir, days: 30, sessions: 100, now });
  assert.match(formatReport(report), /No usable Pi/);
  await writeFile(join(dir, 'models.json'), '{"apiKey":"secret-must-not-appear", broken}');
- await assert.rejects(scan({ agentDir: dir, days: 30, sessions: 100, now }), e => !String(e).includes('secret-must-not-appear'));
+ await assert.rejects(scanInWorker({ agentDir: dir, days: 30, sessions: 100, now }), { message: 'Cannot read valid configuration: models.json' });
 }));
 test('command refuses active agent before scanning; viewer results cannot send a prompt', async () => {
  const notes: string[] = [];
