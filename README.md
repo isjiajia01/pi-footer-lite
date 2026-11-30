@@ -29,7 +29,9 @@ See `extensions/tabline/DESIGN.md` (modules, segment model, how to add a status 
 
 ## Use
 `pi install git:github.com/isjiajia01/pi-footer-lite`, or copy `extensions/tabline/` to `~/.pi/agent/extensions/tabline/` and `/reload`.
-`/tabline off` restores pi's defaults; `/tabline on` re-enables. Remove the folder to uninstall.
+`/tabline inspect` opens Run details. It shows the current or most recent observed run and the latest Magpie request for this session, including fallback attempts. Use the arrow keys or Page Up and Page Down to scroll. Press Esc to close. The timeline starts collecting when the extension loads.
+
+`/tabline off` restores Pi's defaults. `/tabline on` re-enables it. Remove the folder to uninstall.
 
 Test: `npm test` (spec sample values).
 

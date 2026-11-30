@@ -59,15 +59,23 @@ test("real loader invokes lazy /tune in a copyable viewer without a model turn o
 
 test("mock ExtensionAPI: non-tui mode is a no-op; tui mode installs footer + rules", async () => {
 	const handlers = new Map<string, any[]>();
-	const pi: any = { on: (e: string, h: any) => handlers.set(e, [...(handlers.get(e) ?? []), h]), registerCommand() {} };
+	const commands = new Map<string, any>();
+	const pi: any = {
+		on: (e: string, h: any) => handlers.set(e, [...(handlers.get(e) ?? []), h]),
+		registerCommand: (name: string, command: any) => commands.set(name, command),
+	};
 	const exitListeners = process.listenerCount("exit");
 	(await import(pathToFileURL(entry).href)).default(pi);
 	assert.equal(process.listenerCount("exit"), exitListeners, "load alone adds no process listener");
 	let footer: any;
-	const ui: any = { setFooter: (f: any) => { footer = f; }, setEditorComponent() {}, getEditorComponent: () => "foreign", onTerminalInput: () => () => {}, notify() {} };
+	const thinkingLabels: (string | undefined)[] = [];
+	const ui: any = { setFooter: (f: any) => { footer = f; }, setEditorComponent() {}, getEditorComponent: () => "foreign", onTerminalInput: () => () => {}, notify() {},
+		setHiddenThinkingLabel: (label?: string) => thinkingLabels.push(label),
+	};
 	const ctx: any = { mode: "print", cwd: "/tmp", ui };
 	for (const h of handlers.get("session_start")!) h({}, ctx);
 	assert.equal(typeof footer, "undefined");
+	assert.deepEqual(thinkingLabels, []);
 	ctx.mode = "tui";
 	ctx.sessionManager = { getEntries: () => [] };
 	ctx.getContextUsage = () => undefined;
@@ -82,7 +90,13 @@ test("mock ExtensionAPI: non-tui mode is a no-op; tui mode installs footer + rul
 	const lines = comp.render(40);
 	assert.equal(lines.length, 2);
 	assert.notEqual(ed.renderTopBorder(), "T"); // decorated
+	assert.deepEqual(thinkingLabels, [""]);
+	await commands.get("tabline").handler("off", ctx);
+	assert.deepEqual(thinkingLabels, ["", undefined]);
+	await commands.get("tabline").handler("on", ctx);
+	assert.deepEqual(thinkingLabels, ["", undefined, ""]);
 	for (const h of handlers.get("session_shutdown")!) h({}, ctx);
+	assert.deepEqual(thinkingLabels, ["", undefined, "", undefined]);
 	assert.equal(Object.hasOwn(ed, "renderTopBorder") ? ed.renderTopBorder() : "restored", "T");
 	assert.equal(process.listenerCount("exit"), exitListeners, "shutdown/reload releases process listener");
 });

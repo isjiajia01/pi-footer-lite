@@ -28,35 +28,75 @@ export interface ProbeOptions {
 const GATEWAY_PROVIDER = "magpie";
 const ROUTE_TIMEOUT_MS = 3000;
 
-/**
- * Ask the gateway what this session's last request was served by. Cheaper and more exact than the
- * usage log: 429 bytes and no subprocess, and it carries the group, effort and fallback tries.
- */
-async function routeOverHttp(ctx: any, sessionId: string | undefined, fetchImpl?: typeof fetch): Promise<string | undefined> {
+export type MagpieRoute = {
+	asked?: string;
+	group?: string;
+	model?: string;
+	served?: string;
+	effort?: string;
+	status?: string;
+	done?: boolean;
+	ms?: number;
+	ttftMs?: number;
+	tries: { model?: string; effort?: string; status?: string; ms?: number }[];
+};
+
+export type MagpieRouteResult =
+	| { state: "loaded"; route: MagpieRoute }
+	| { state: "empty" | "unavailable" | "unsupported" };
+
+const textField = (value: unknown) => typeof value === "string" && value.trim() ? value.slice(0, 256) : undefined;
+const timeField = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+const statusField = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? String(value) : textField(value);
+
+function parseRoute(value: unknown): MagpieRoute | undefined {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+	const route = value as Record<string, unknown>;
+	const tries = Array.isArray(route.tries) ? route.tries.slice(0, 32).flatMap(attempt =>
+		attempt && typeof attempt === "object" ? [{ model: textField(attempt.model), effort: textField(attempt.effort), status: statusField(attempt.status), ms: timeField(attempt.ms) }] : []) : [];
+	return {
+		asked: textField(route.asked), group: textField(route.group), effort: textField(route.effort),
+		model: textField(route.model), served: textField(route.served),
+		status: statusField(route.status), done: typeof route.done === "boolean" ? route.done : undefined,
+		ms: timeField(route.ms), ttftMs: timeField(route.ttft_ms), tries,
+	};
+}
+
+/** The gateway exposes its latest request per session, including fallback attempts. */
+async function routeOverHttp(ctx: any, sessionId: string | undefined, fetchImpl?: typeof fetch, signal?: AbortSignal): Promise<MagpieRouteResult> {
 	const doFetch = fetchImpl ?? (globalThis as any).fetch;
 	const registry = ctx?.modelRegistry;
-	if (!sessionId || typeof doFetch !== "function" || !registry?.getApiKeyAndHeaders) return undefined;
+	if (!sessionId || typeof doFetch !== "function" || !registry?.getApiKeyAndHeaders) return { state: "unavailable" };
 	// A virtual model (`router/std`) names no endpoint of its own; the gateway provider does.
 	const gateway = ctx?.model?.provider === GATEWAY_PROVIDER
 		? ctx.model
 		: (registry.getModelsOfType?.("chat", GATEWAY_PROVIDER) ?? [])[0];
-	if (!gateway) return undefined;
-	let auth: any;
-	try { auth = await registry.getApiKeyAndHeaders(gateway); } catch { return undefined; }
-	if (!auth?.ok || !auth.apiKey) return undefined;
+	if (!gateway) return { state: "unavailable" };
+	const auth = await registry.getApiKeyAndHeaders(gateway);
+	if (!auth?.ok || !auth.apiKey) return { state: "unavailable" };
 	// The endpoint lives on the model's configured base URL; auth resolves the key, not the host.
 	const base = String(gateway.baseUrl ?? auth.baseUrl ?? "").replace(/\/+$/, "");
-	if (!base) return undefined;
+	if (!base) return { state: "unavailable" };
+	const timeout = AbortSignal.timeout(ROUTE_TIMEOUT_MS);
 	const res = await doFetch(`${base}/magpie/route?session=${encodeURIComponent(sessionId)}`, {
 		headers: { ...auth.headers, Authorization: `Bearer ${auth.apiKey}` },
-		signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS),
+		signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
 	});
-	if (!res?.ok) return undefined;
-	const body: any = await res.json();
-	const route = body?.route;
-	const served = typeof route?.served === "string" && route.served ? route.served
-		: typeof route?.model === "string" ? route.model.slice(route.model.lastIndexOf("/") + 1) : undefined;
-	return served || undefined;
+	if (!res?.ok) return { state: "unavailable" };
+	const body = await res.json();
+	if (body?.route === null) return { state: "empty" };
+	const route = parseRoute(body?.route);
+	return route ? { state: "loaded", route } : { state: "unavailable" };
+}
+
+/** An on-demand read for the panel. The SSH fallback only knows the served model. */
+export async function readMagpieRoute(ctx: any, signal?: AbortSignal, fetchImpl?: typeof fetch): Promise<MagpieRouteResult> {
+	if (ctx?.model?.provider !== GATEWAY_PROVIDER && ctx?.model?.provider !== "router") return { state: "unsupported" };
+	try {
+		return await routeOverHttp(ctx, ctx.sessionManager?.getSessionId?.(), fetchImpl, signal);
+	} catch {
+		return { state: "unavailable" };
+	}
 }
 
 /**
@@ -144,6 +184,11 @@ export function probeMagpieRoute(ctx: any, opts: ProbeOptions = {}): Promise<voi
 	});
 	// The gateway answers far cheaper than an SSH round trip; the log stays as the fallback.
 	return routeOverHttp(ctx, sessionId, opts.fetchImpl)
+		.then(result => {
+			if (result.state !== "loaded") return undefined;
+			const { served, model } = result.route;
+			return served ?? model?.slice(model.lastIndexOf("/") + 1);
+		})
 		.catch(() => undefined)
 		.then((served) => served ?? overSsh().catch(() => undefined))
 		.then((served) => apply(served))

@@ -42,7 +42,7 @@ export const ACTIVITY_ANIMATIONS = {
 const SHIMMER_PERIOD = 2000;
 const THINKING_DURATION_THRESHOLD = 3000;
 const THOUGHT_DURATION = 3500;
-const PHASE_LABELS = {
+export const PHASE_LABELS = {
 	working: "working",
 	requesting: "waiting for response",
 	thinking: "thinking",
@@ -138,7 +138,7 @@ function setPhase(run: RunState, phase: RunPhase, now: number): void {
 	run.phaseStartedAt = now;
 }
 
-function toolActivity(name: string, args: ToolExecutionStartEvent["args"]): ToolActivity {
+export function toolActivity(name: string, args: ToolExecutionStartEvent["args"]): ToolActivity {
 	const kind = FILE_ACTIONS.get(name);
 	if (kind) {
 		const file = typeof args?.path === "string" ? basename(args.path) : "";
@@ -157,8 +157,8 @@ function toolActivity(name: string, args: ToolExecutionStartEvent["args"]): Tool
 }
 
 /** Keep tool status active until every overlapping call has finished. */
-export function startTool(run: RunState, event: ToolExecutionStartEvent, now: number): void {
-	run.activeTools.set(event.toolCallId, toolActivity(event.toolName, event.args));
+export function startTool(run: RunState, event: ToolExecutionStartEvent, now: number, activity = toolActivity(event.toolName, event.args)): void {
+	run.activeTools.set(event.toolCallId, activity);
 	setPhase(run, "tools", now);
 }
 
@@ -170,25 +170,26 @@ export function finishResponse(run: RunState, now: number): void {
 	if (!run.activeTools.size) setPhase(run, "working", now);
 }
 
-export function onStreamEvent(run: RunState, evt: { type?: string; delta?: unknown }, now: number): void {
+type StreamEvent = { type?: string; delta?: unknown };
+
+export function streamPhase(evt: StreamEvent): RunPhase | undefined {
+	switch (evt.type) {
+		case "thinking_delta": return typeof evt.delta === "string" && evt.delta.trim() ? "thinking" : undefined;
+		case "thinking_end": return "working";
+		case "text_start":
+		case "text_delta": return "responding";
+		case "toolcall_start":
+		case "toolcall_delta": return "tool-input";
+	}
+}
+
+export function onStreamEvent(run: RunState, evt: StreamEvent | undefined, now: number, phase = evt && streamPhase(evt)): void {
 	if (!evt) return;
 	const type = evt.type;
 	if ((type === "thinking_delta" || type === "text_delta" || type === "toolcall_delta") && typeof evt.delta === "string") {
 		run.responseLen += evt.delta.length;
 	}
-	if (run.activeTools.size) return;
-	switch (type) {
-		case "thinking_delta":
-			if (typeof evt.delta === "string" && evt.delta.trim()) setPhase(run, "thinking", now);
-			break;
-		case "thinking_end":
-			if (run.phase === "thinking") finishResponse(run, now);
-			break;
-		case "text_start":
-		case "text_delta": setPhase(run, "responding", now); break;
-		case "toolcall_start":
-		case "toolcall_delta": setPhase(run, "tool-input", now); break;
-	}
+	if (phase && !run.activeTools.size && (phase !== "working" || run.phase === "thinking")) setPhase(run, phase, now);
 }
 
 /** Visible spinner and optional state, duration, and token labels. */

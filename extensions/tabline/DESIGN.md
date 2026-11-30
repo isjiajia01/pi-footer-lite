@@ -28,6 +28,8 @@ the unit tests cover.
 | stateful | `src/footer.ts` | `footerFactory(ctx)`: collect a `FooterInput` → `renderLines` (pure) → pulse on/off. |
 | stateful | `src/editor.ts` | `TabEditor` (our CustomEditor) or in-place decoration of another extension's editor. `renderTop` / `renderBottom`. |
 | stateful | `src/spinner.ts` | Run lifecycle (`startRun` / `stopRun`, the one run timer), stream-event mapping, `spinnerHead` (pure given `now`), `doneMessage`. |
+| stateful | `src/timeline.ts` | In-memory spans for the current or most recent run. Tool spans can overlap. |
+| UI | `src/inspect.ts` | Scrollable `/tabline inspect` overlay and on-demand Magpie route lookup. |
 | stateful | `src/animate.ts` | Short-lived timers: 140ms focus fade and an 80ms pulse tick. `pulseColor`. |
 | stateful | `src/terminal.ts` | Focus reporting (DECSET 1004) and the one-shot OSC 11 background query. |
 | stateful | `src/tab.ts` | Project root → hue index. Per-pid registry in `$TMPDIR/pi-tabline/<pid>` so live tabs avoid each other's hues. |

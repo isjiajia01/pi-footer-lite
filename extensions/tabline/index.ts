@@ -20,15 +20,19 @@ import { attachBorders, detachBorders, tabEditorFactory } from "./src/editor.ts"
 import { footerFactory } from "./src/footer.ts";
 import { probeMagpieRoute, stopMagpieProbe } from "./src/magpie.ts";
 import { paint } from "./src/paint.ts";
-import { beginTurn, doneMessage, endTool, finishResponse, onStreamEvent, setWaitingForUser, startRun, startTool, stopRun } from "./src/spinner.ts";
+import { beginTurn, doneMessage, endTool, finishResponse, onStreamEvent, setWaitingForUser, startRun, startTool, stopRun, streamPhase, toolActivity } from "./src/spinner.ts";
 import { redraw, S } from "./src/state.ts";
 import { addMessage, type Msg } from "./src/stats.ts";
 import { resolveTab, unregisterTab } from "./src/tab.ts";
 import { startFocusReporting, stopBackgroundTracking, stopFocusReporting } from "./src/terminal.ts";
+import { createTimeline } from "./src/timeline.ts";
 
 export default function tabline(pi: ExtensionAPI) {
 	/** The editor factory we installed (only when no other extension owned the editor). */
 	let ownFactory: unknown;
+	let hidesThinkingLabel = false;
+	const timeline = createTimeline();
+	let inspecting = false;
 	// Scope the process listener to an installed TUI session; /reload otherwise
 	// accumulates old closures (one per extension load) until process exit.
 	const exitCleanup = () => unregisterTab();
@@ -39,7 +43,11 @@ export default function tabline(pi: ExtensionAPI) {
 		pulse(false);
 		detachBorders();
 		if (ctx && ownFactory && ctx.ui.getEditorComponent?.() === ownFactory) ctx.ui.setEditorComponent(undefined);
-		if (ctx) ownFactory = undefined;
+		if (ctx) {
+			ownFactory = undefined;
+			if (hidesThinkingLabel) ctx.ui.setHiddenThinkingLabel?.();
+			hidesThinkingLabel = false;
+		}
 	};
 
 	const install = (ctx: any) => {
@@ -55,6 +63,10 @@ export default function tabline(pi: ExtensionAPI) {
 			ctx.ui.setEditorComponent(tabEditorFactory);
 		}
 		attachBorders(true);
+		if (ctx.ui.setHiddenThinkingLabel && !hidesThinkingLabel) {
+			ctx.ui.setHiddenThinkingLabel(""); // the border shows live thinking
+			hidesThinkingLabel = true;
+		}
 		startFocusReporting(ctx.ui, S.tui);
 	};
 
@@ -66,6 +78,7 @@ export default function tabline(pi: ExtensionAPI) {
 
 	// ─── session lifecycle ───────────────────────────────────────────
 	pi.on("session_start", (_e, ctx) => {
+		timeline.reset();
 		if (S.enabled) install(ctx);
 		S.stats.dirty = true;
 		if (S.enabled) {
@@ -74,6 +87,7 @@ export default function tabline(pi: ExtensionAPI) {
 		}
 	});
 	pi.on("session_shutdown", (_e, ctx: any) => {
+		timeline.reset();
 		setWaitingForUser(false);
 		stopRun();
 		stopMagpieProbe();
@@ -84,8 +98,15 @@ export default function tabline(pi: ExtensionAPI) {
 		S.tui = undefined;
 	});
 	const markDirty = () => { S.stats.dirty = true; };
-	pi.on("session_tree" as any, markDirty);
-	pi.on("session_compact" as any, markDirty);
+	pi.on("session_tree", markDirty);
+	pi.on("session_before_compact", ({ reason }) => {
+		timeline.startInterruption("compaction", reason === "overflow" ? "compacting after context overflow" : "compacting context");
+	});
+	pi.on("session_compact", () => {
+		markDirty();
+		timeline.endInterruption("compaction");
+	});
+	pi.on("session_compact_failed", ({ aborted }) => timeline.endInterruption("compaction", aborted ? "aborted" : "error"));
 	for (const ev of ["session_info_changed", "thinking_level_select"]) pi.on(ev as any, redraw);
 	pi.on("model_select" as any, (_e: any, ctx: any) => { redraw(); probeMagpieRoute(ctx, { force: true }); });
 
@@ -96,32 +117,47 @@ export default function tabline(pi: ExtensionAPI) {
 	let stopReason: string | undefined;
 	pi.on("agent_start", (event, ctx) => {
 		stopReason = undefined;
+		if (ctx.mode === "tui" && S.enabled) timeline.start();
 		beginRun(event, ctx);
 	});
 	pi.on("turn_start", (event, ctx) => {
+		if (ctx.mode === "tui" && S.enabled) timeline.start();
+		timeline.turn();
 		beginRun(event, ctx);
 		if (S.run.active) beginTurn(S.run, Date.now());
 	});
-	pi.on("tool_execution_start", (event) => {
-		if (S.run.active) startTool(S.run, event, Date.now());
+	pi.on("tool_execution_start", (event, ctx) => {
+		if (!S.enabled || ctx.mode !== "tui") return;
+		const activity = toolActivity(event.toolName, event.args);
+		timeline.startTool(event.toolCallId, activity);
+		if (S.run.active) startTool(S.run, event, Date.now(), activity);
 	});
 	pi.on("tool_execution_end", (event) => {
+		timeline.endTool(event.toolCallId, event.isError);
 		if (S.run.active) endTool(S.run, event.toolCallId, Date.now());
 	});
 	pi.on("ui_prompt_start", (_event, ctx) => {
-		if (ctx.mode === "tui" && S.enabled) setWaitingForUser(true);
+		if (ctx.mode !== "tui" || !S.enabled || inspecting) return;
+		timeline.startInterruption("user", "waiting for you");
+		setWaitingForUser(true);
 	});
 	pi.on("ui_prompt_end", (_event, ctx) => {
-		if (ctx.mode === "tui") setWaitingForUser(false);
+		if (ctx.mode !== "tui" || inspecting) return;
+		timeline.endInterruption("user");
+		setWaitingForUser(false);
 	});
 	pi.on("message_start", () => { S.streamStart = undefined; });
-	pi.on("message_update", (event: any) => {
-		S.streamStart ??= Date.now();
-		if (S.run.active) onStreamEvent(S.run, event.assistantMessageEvent, Date.now());
+	pi.on("message_update", ({ assistantMessageEvent }) => {
+		const now = Date.now();
+		S.streamStart ??= now;
+		const phase = assistantMessageEvent && streamPhase(assistantMessageEvent);
+		if (phase) timeline.stream(phase);
+		if (S.run.active) onStreamEvent(S.run, assistantMessageEvent, now, phase);
 	});
 	pi.on("message_end", (e: any, ctx: any) => {
 		const m = e?.message as Msg | undefined;
 		if (m?.role === "assistant") {
+			timeline.working();
 			const now = Date.now();
 			if (S.run.active) {
 				finishResponse(S.run, now);
@@ -136,15 +172,17 @@ export default function tabline(pi: ExtensionAPI) {
 	pi.on("agent_end", (event, ctx) => {
 		S.stats.dirty = true;
 		probeMagpieRoute(ctx);
-		if (!S.run.active) { redraw(); return; }
-		finishResponse(S.run, Date.now());
+		timeline.working();
 		const last = event.messages.findLast((message) => message.role === "assistant");
 		stopReason = last?.stopReason;
+		if (S.run.active) finishResponse(S.run, Date.now());
+		else redraw();
 	});
 	pi.on("agent_before_settle", ({ outcome }) => {
 		if (outcome === "error") stopReason = "error";
 	});
 	pi.on("agent_settled", (event, ctx) => {
+		timeline.settle(event.aborted ? "aborted" : stopReason === "error" ? "error" : "completed");
 		if (!S.run.active) return;
 		const elapsed = Date.now() - S.run.start;
 		const outTokens = S.run.out;
@@ -165,13 +203,26 @@ export default function tabline(pi: ExtensionAPI) {
 		},
 	});
 
-	// ─── /tabline on|off ─────────────────────────────────────────────
+	// ─── /tabline ────────────────────────────────────────────────────
 	pi.registerCommand("tabline", {
-		description: "tabline: on | off",
-		handler: async (args: string, ctx: any) => {
+		description: "tabline: inspect | on | off",
+		getArgumentCompletions(prefix) {
+			const items = ["inspect", "on", "off"].filter(value => value.startsWith(prefix)).map(value => ({ value, label: value }));
+			return items.length ? items : null;
+		},
+		handler: async (args, ctx) => {
 			const a = (args ?? "").trim();
+			if (a === "inspect") {
+				if (inspecting) return;
+				inspecting = true;
+				const snapshot = timeline.snapshot();
+				try { await (await import("./src/inspect.ts")).showInspect(snapshot, ctx); }
+				finally { inspecting = false; }
+				return;
+			}
 			if (a === "off") {
 				S.enabled = false;
+				timeline.reset();
 				setWaitingForUser(false);
 				stopRun();
 				detach(ctx);
