@@ -145,7 +145,7 @@ for (const mode of ["truecolor", "256"] as const) {
 	});
 }
 
-test("universal mode refreshes the rule fade and shimmer after a late light background reply", async () => {
+test("universal mode refreshes the rule fade and spinner after a late light background reply", async () => {
 	const theme = process.env.TABLINE_THEME, oldBg = S.bg;
 	let scheme: ((value: "light" | "dark") => void) | undefined;
 	type Colors = { background?: { r: number; g: number; b: number } };
@@ -165,8 +165,8 @@ test("universal mode refreshes the rule fade and shimmer after a late light back
 		replies[0](rgb(K.BG));
 		const p = makePainter("truecolor");
 		const run = { ...S.run };
-		resetRun(run, "Crunching", 0);
-		const dark = spinnerHead(run, 800, p, true).verb;
+		resetRun(run, 0);
+		const dark = spinnerHead(run, 800, p, true).labels[0].painted;
 		const footerText = p.seq("secondary");
 		scheme!("light");
 		const reported: K.RGB = [244, 245, 246];
@@ -176,9 +176,9 @@ test("universal mode refreshes the rule fade and shimmer after a late light back
 		const base = tabColor().rgb;
 		assert.ok(contrast(base, reported) > 2.8);
 		assert.ok(contrast(K.ruleColorAt(79, 80, base, S.bg), reported) < 1.4);
-		const light = spinnerHead(run, 800, p, true).verb;
+		const light = spinnerHead(run, 800, p, true).labels[0].painted;
 		assert.notEqual(light, dark);
-		assert.notEqual(light, spinnerHead(run, 1200, p, true).verb);
+		assert.notEqual(light, spinnerHead(run, 1200, p, true).labels[0].painted);
 		assert.equal(p.seq("secondary"), footerText);
 		assert.ok(K.srgbToOklab(K.TOKEN.brandHighlight.rgb)[0] - K.srgbToOklab(K.TOKEN.brand.rgb)[0] >= 0.11);
 		stopBackgroundTracking();

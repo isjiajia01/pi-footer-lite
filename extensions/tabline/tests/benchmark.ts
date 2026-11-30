@@ -50,12 +50,12 @@ for (const light of [false,true]) for (const mode of ['truecolor','256','16','no
  K.applyTheme(light ? [250,247,242] : K.BG);
  const p = makePainter(mode), base = K.tabColor(0,true), bg: RGB = light ? [250,247,242] : K.BG;
  const frame: any = { width, now: 123456, cwd: '/x/Life-OS', home:'/h', branch:'main', modelId:'group/std', thinkingLevel:'low', idle:false, contextPercent:9.1, statuses:new Map([['remote-pi:relay','waiting'],['remote-pi:peer-active','📱 iPhone'],['remote-pi:session','📡 local (2)']]), outTotal:13000, lastMsg:{ usage:{input:100,cacheRead:900}},tokPerSec:212,running:true,tabColor:base,nerd:true,motion };
- resetRun(S.run,'Crunching',0); S.run.shownLen=40000;
+ resetRun(S.run, 0); S.run.shownLen=40000;
  const rule = { width, hidden:0,base,bg,p };
  const one = (i: number) => { frame.now = 123456+i*55; sink += renderLines(frame,p).lines[0].length + topRule(rule,spinnerHead(S.run,frame.now,p,motion)).length + bottomRule(rule).length; };
  rows.push({ light, mode: motion?'motion':mode, width, ...measure(one) });
 }
-K.applyTheme(K.BG); resetRun(S.run,'Crunching',Date.now()-2000);
+K.applyTheme(K.BG); resetRun(S.run, Date.now() - 2000);
 const fullFrame = (i: number) => { S.run.shownLen=i; sink+=footer.render(120)[0].length+editor.renderTopBorder(120,0).length+editor.renderBottomBorder(120,0).length; };
 const fullFrameTime = measure(fullFrame);
 const assistant={message:{role:'assistant',usage:{output:100,input:100,cacheRead:900}}}; S.stats.dirty=false;

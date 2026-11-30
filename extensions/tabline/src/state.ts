@@ -6,20 +6,17 @@
 import * as K from "./color.ts";
 import type { Stats } from "./stats.ts";
 
-export type RunPhase = "requesting" | "thinking" | "responding" | "tool-input" | "tools";
+export type RunPhase = "working" | "requesting" | "thinking" | "responding" | "tool-input" | "tools";
+export type ToolActivityKind = "reading" | "editing" | "writing" | "searching" | "testing" | "tools";
+export interface ToolActivity { kind: ToolActivityKind; text: string }
 
 export interface RunState {
 	active: boolean;
-	verb: string;
-	/** `verb…` and the display column of each code point (for the shimmer). */
-	text: string;
-	colStart: number[];
-	textCols: number;
 	start: number;
 	phase: RunPhase;
 	phaseStartedAt: number;
 	thought?: { duration: number; endedAt: number };
-	activeTools: Set<string>;
+	activeTools: Map<string, ToolActivity>;
 	/** Streamed characters received / currently shown (shown eases toward received). */
 	responseLen: number;
 	shownLen: number;
@@ -41,11 +38,13 @@ export const S = {
 	/** Actual served model resolved for the active group, and the message it describes. */
 	/** `msg` is a stable {@link msgKey}, not an object: a rescan replaces the message object. */
 	routedModel: undefined as { req: string; msg: string | undefined; model: string } | undefined,
+	/** Pi coalesces overlapping blocking extension prompts into one waiting span. */
+	waitingForUserSince: undefined as number | undefined,
 	/** Wall-clock start of the current streamed message (for tok/s). */
 	streamStart: undefined as number | undefined,
 	run: {
-		active: false, verb: "", text: "", colStart: [], textCols: 0, start: 0,
-		phase: "requesting", phaseStartedAt: 0, activeTools: new Set(), responseLen: 0, shownLen: 0, out: 0,
+		active: false, start: 0,
+		phase: "working", phaseStartedAt: 0, activeTools: new Map(), responseLen: 0, shownLen: 0, out: 0,
 	} as RunState,
 };
 

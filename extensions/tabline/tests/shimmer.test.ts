@@ -4,7 +4,7 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import * as K from "../src/color.ts";
 import { makePainter } from "../src/paint.ts";
 import { headSeg } from "../src/rules.ts";
-import { beginTurn, GLYPH_FRAMES, GLYPH_INTERVAL, onStreamEvent, onToolExecution, resetRun, runLabels, spinnerHead } from "../src/spinner.ts";
+import { ACTIVITY_ANIMATIONS, activityHead, beginTurn, endTool, finishResponse, onStreamEvent, resetRun, runLabels, spinnerHead, startTool, type ActivityKind } from "../src/spinner.ts";
 import { S } from "../src/state.ts";
 
 const bg: K.RGB = [250, 247, 242];
@@ -34,18 +34,15 @@ function minimumContrast(text: string, mode: K.ColorMode): number {
  }
  return min;
 }
-function times(): number[] {
- // Whole 2s cycle at 5ms intervals plus exact highlight peak at each character column.
- return [...Array.from({ length: 401 }, (_, i) => i * 5),
-  ...S.run.colStart.map(col => (col + 5) / (S.run.textCols - 1 + 10) * 2000)];
-}
+const times = Array.from({ length: 401 }, (_, i) => i * 5); // whole 2s shimmer cycle
+const unpaint = (text: string) => text.replace(/\x1b\[[\d;]+m/g, "");
 afterEach(() => K.applyTheme(K.BG));
 
 for (const mode of ["truecolor", "256", "16"] as const) {
  test(`${mode}: every light spinner glyph, peak, arrow and token label remains readable`, t => {
   K.applyTheme(K.BG);
   const p = makePainter(mode);
-  resetRun(S.run, "Crunching", 0);
+  resetRun(S.run, 0);
   S.run.shownLen = 216;
   // Populate the same renderer under dark appearance before switching it live.
   spinnerHead(S.run, 50, p, true);
@@ -53,86 +50,104 @@ for (const mode of ["truecolor", "256", "16"] as const) {
   let min = Infinity;
   for (const phase of ["requesting", "thinking", "responding", "tools"] as const) {
    S.run.phase = phase;
-   for (const offset of times()) {
-    const now = offset + (phase === "thinking" ? 3000 : 0);
-    const head = spinnerHead(S.run, now, p, true);
+   for (const offset of times) {
+    const head = spinnerHead(S.run, offset, p, true);
     const text = headSeg(160, head, p)!.text;
     assert.ok(text.includes(`${phase === "requesting" ? "↑" : "↓"} 54 tok`));
     min = Math.min(min, minimumContrast(text, mode));
    }
   }
   t.diagnostic(`minimum sampled contrast ${min.toFixed(3)}:1${mode === "16" ? " (configured default foreground fixture)" : ""}`);
-  assert.ok(min >= 4.5, `minimum shimmer contrast ${min.toFixed(3)}:1`);
+  assert.ok(min >= 4.5, `minimum spinner contrast ${min.toFixed(3)}:1`);
  });
 }
 
 test("a tool turn preserves the count, waits for all tool IDs and resets the request phase", () => {
  const run = { ...S.run };
- resetRun(run, "Crunching", 0);
- assert.equal(runLabels(run, 8000)[0].text, "waiting");
+ resetRun(run, 0);
+ beginTurn(run, 0);
+ onStreamEvent(run, { type: "thinking_start" }, 100);
+ onStreamEvent(run, { type: "thinking_delta", delta: "" }, 500);
+ assert.equal(runLabels(run, 500)[0].text, "waiting for response");
  onStreamEvent(run, { type: "thinking_delta", delta: "a".repeat(216) }, 8100);
  run.shownLen = run.responseLen;
- const p = makePainter("truecolor");
- const thinking = (now: number) => spinnerHead(run, now, p, true).labels[0];
- assert.equal(thinking(11099).color, undefined);
- assert.notDeepEqual(thinking(11100).color, thinking(12100).color);
- onStreamEvent(run, { type: "text_start" }, 12100);
- assert.equal(runLabels(run, 12101)[0].text, "thought for 4s");
- assert.ok(!runLabels(run, 15600).some(label => label.id === "state"));
+ onStreamEvent(run, { type: "thinking_end" }, 12100);
+ assert.equal(runLabels(run, 12100)[0].text, "working");
+ onStreamEvent(run, { type: "text_start" }, 12101);
+ assert.deepEqual(runLabels(run, 12101).slice(0, 2).map(label => label.text), ["responding", "thought for 4s"]);
+ assert.ok(!runLabels(run, 15600).some(label => label.id === "thought"));
  onStreamEvent(run, { type: "toolcall_start" }, 15600);
- assert.equal(run.phase, "tool-input");
- onToolExecution(run, "a", true, 15700);
- onToolExecution(run, "a", true, 15710);
- onToolExecution(run, "b", true, 15800);
- onToolExecution(run, "other", false, 15820);
- onToolExecution(run, "a", false, 15830);
- assert.equal(runLabels(run, 24500)[0].text, "running tools");
- const animated = (now: number) => spinnerHead(run, now, p, true).verb;
- assert.notEqual(animated(15700), animated(16700));
- const still = (now: number) => spinnerHead(run, now, p, false);
- assert.equal(still(15700).verb, still(16700).verb);
- assert.equal(still(15700).glyph, still(16700).glyph);
- onToolExecution(run, "b", false, 24510);
- assert.equal(run.phase, "responding");
+ assert.equal(runLabels(run, 15600)[0].text, "preparing tool");
+ startTool(run, { type: "tool_execution_start", toolCallId: "a", toolName: "codemode", args: {} }, 15700);
+ startTool(run, { type: "tool_execution_start", toolCallId: "b", toolName: "read", args: { path: "src/app.ts" }, parentToolCallId: "a" }, 15800);
+ endTool(run, "other", 15820);
+ assert.equal(runLabels(run, 15830)[0].text, "reading app.ts");
+ assert.equal(unpaint(spinnerHead(run, 15830, makePainter("none"), false).glyph), "◉");
+ endTool(run, "b", 15830);
+ assert.equal(runLabels(run, 24500)[0].text, "running script");
+ assert.equal(unpaint(spinnerHead(run, 24500, makePainter("none"), false).glyph), "|");
+ endTool(run, "a", 24510);
+ assert.equal(runLabels(run, 24510)[0].text, "working");
  beginTurn(run, 24520);
- assert.deepEqual(runLabels(run, 24520).map(label => label.text), ["24s", "↑ 54 tok"]);
+ assert.deepEqual(runLabels(run, 24520).map(label => label.text), ["waiting for response", "24s", "↑ 54 tok"]);
+ onStreamEvent(run, { type: "thinking_delta", delta: "x" }, 24530);
+ finishResponse(run, 24540); // failed or aborted streams can omit thinking_end
+ assert.equal(runLabels(run, 24540)[0].text, "working");
 });
 
-test("request and response sweep in opposite directions at the same phase offsets", () => {
+test("the glyph animates while the border text shows only the current activity and metrics", () => {
  const run = { ...S.run };
- resetRun(run, "Crunching", 0);
+ resetRun(run, 0);
  const p = makePainter("truecolor");
- const request = spinnerHead(run, 700, p, true).verb;
- onStreamEvent(run, { type: "text_start" }, 2000);
- assert.equal(spinnerHead(run, 3300, p, true).verb, request);
- assert.notEqual(spinnerHead(run, 2700, p, true).verb, request);
- const narrow = headSeg(12, spinnerHead(run, 3300, p, false), p)!;
- assert.equal(narrow.width, 3);
- assert.equal(narrow.text.replace(/\x1b\[[\d;]+m/g, ""), " ✻ ");
+ beginTurn(run, 0);
+ const frame = (now: number, motion: boolean) => spinnerHead(run, now, p, motion);
+ const text = (now: number) => unpaint(headSeg(80, frame(now, true), p)!.text);
+ assert.equal(text(0), " ⠋ waiting for response ");
+ assert.notEqual(frame(0, true).glyph, frame(120, true).glyph);
+ assert.equal(frame(0, false).glyph, frame(120, false).glyph);
+ onStreamEvent(run, { type: "text_start" }, 300);
+ assert.equal(text(360), " ▏ responding ");
 });
 
-test("spinner glyph ladder stays one column wide and loops on the existing cadence", () => {
- const run = { ...S.run };
+test("activity icon families loop in one column and have distinct static glyphs", () => {
  const p = makePainter("truecolor");
- const unpaint = (text: string) => text.replace(/\x1b\[[\d;]+m/g, "");
- const frames = GLYPH_FRAMES;
- resetRun(run, "Crunching", 0);
- const glyph = (now: number) => spinnerHead(run, now, p, true).glyph;
- for (const [i, frame] of frames.entries()) {
-  assert.equal(visibleWidth(glyph(i * GLYPH_INTERVAL)), 1);
-  assert.equal(unpaint(glyph(i * GLYPH_INTERVAL)), frame);
+ const stills = new Set<string>();
+ for (const kind of Object.keys(ACTIVITY_ANIMATIONS) as ActivityKind[]) {
+  const { frames, interval, still } = ACTIVITY_ANIMATIONS[kind];
+  const glyph = (now: number, motion = true) => unpaint(activityHead({ kind, text: kind }, now, p, motion).glyph);
+  for (const [i, frame] of frames.entries()) {
+   assert.equal(visibleWidth(frame), 1);
+   assert.equal(glyph(i * interval), frame);
+  }
+  assert.equal(glyph(frames.length * interval), frames[0]);
+  assert.equal(glyph(interval, false), still);
+  assert.equal(visibleWidth(still), 1);
+  stills.add(still);
  }
- beginTurn(run, 150);
- assert.equal(unpaint(glyph(frames.length * GLYPH_INTERVAL)), frames[0]);
- assert.equal(unpaint(spinnerHead(run, GLYPH_INTERVAL, p, false).glyph), "✻");
+ assert.equal(stills.size, Object.keys(ACTIVITY_ANIMATIONS).length);
 });
 
-test("shimmer dark → light → dark restores every sampled dark frame exactly", () => {
+test("the shimmer moves left to right across the activity without changing label width", () => {
+ const p = makePainter("truecolor");
+ const text = "reading 👩🏽‍💻e\u0301.ts";
+ const frame = (now: number, motion = true) => activityHead({ kind: "reading", text }, now, p, motion).labels[0].painted!;
+ const base = p.seq("brand");
+ assert.ok(frame(500).startsWith(base) === false);
+ assert.ok(frame(1550).startsWith(base));
+ assert.notEqual(frame(500), frame(1550));
+ for (const painted of [frame(500), frame(1550)]) {
+  assert.equal(unpaint(painted), text);
+  assert.equal(visibleWidth(painted), visibleWidth(text));
+  assert.ok(painted.includes("👩🏽‍💻e\u0301") || (painted.includes("👩🏽‍💻") && painted.includes("e\u0301")), "graphemes stay together");
+ }
+ assert.equal(frame(500, false), frame(1550, false));
+});
+
+test("spinner dark → light → dark restores every sampled dark frame exactly", () => {
  K.applyTheme(K.BG);
  const p = makePainter("truecolor");
- resetRun(S.run, "Crunching", 0); S.run.shownLen = 216;
- const stamps = times();
- const render = () => stamps.map(now => headSeg(160, spinnerHead(S.run, now, p, true), p)!.text);
+ resetRun(S.run, 0); S.run.shownLen = 216;
+ const render = () => times.map(now => headSeg(160, spinnerHead(S.run, now, p, true), p)!.text);
  const dark = render();
  K.applyTheme(bg);
  const light = render();

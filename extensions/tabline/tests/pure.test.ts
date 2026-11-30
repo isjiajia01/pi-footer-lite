@@ -41,13 +41,16 @@ test("rules: overflow marker, head fallbacks, plain when too narrow", () => {
 	const r = { width: 40, hidden: 3, base: K.tabColor(0, true), bg: K.BG, p: P };
 	assert.equal(bottomRule(r), "─".repeat(15) + " ↓ 3 more " + "─".repeat(15));
 	assert.equal(overflowSeg(9, 3, "↑", 1, P), undefined); // 10 cols marker can't fit
-	const head = { glyph: "✻", verb: "Crunching…", verbCols: 10, labels: [{ id: "state" as const, text: "thinking" }, { id: "elapsed" as const, text: "18s" }, { id: "tokens" as const, text: "↓ 54 tok" }] };
-	assert.equal(topRule({ ...r, hidden: 0 }, head), "── ✻ Crunching… 18s · ↓ 54 tok " + "─".repeat(9)); // "thinking" dropped first
-	assert.equal(topRule({ ...r, width: 60, hidden: 3 }, head), "── ✻ Crunching… thinking · 18s · ↓ 54 tok " + "─".repeat(18)); // marker would collide → hidden
-	assert.equal(headSeg(32, head, P)?.text, " ✻ Crunching… 18s · ↓ 54 tok "); // 2 lead + 29 + 1 dash
-	assert.equal(headSeg(31, head, P)?.text, " ✻ Crunching… ↓ 54 tok ");
-	assert.equal(headSeg(25, head, P)?.text, " ✻ Crunching… ");
-	assert.equal(headSeg(17, head, P)?.text, " ✻ Crunching… ");
+	const head = { glyph: "✻", labels: [{ id: "state" as const, text: "thinking" }, { id: "elapsed" as const, text: "18s" }, { id: "tokens" as const, text: "↓ 54 tok" }] };
+	const full = "── ✻ thinking · 18s · ↓ 54 tok ";
+	assert.equal(topRule({ ...r, hidden: 0 }, head), full + "─".repeat(9));
+	assert.equal(topRule({ ...r, width: 60 }, head), full + "─".repeat(29)); // marker would collide
+	assert.equal(topRule({ ...r, width: 100 }, head), full + "─".repeat(14) + " ↑ 3 more " + "─".repeat(45));
+	assert.equal(headSeg(32, head, P)?.text, " ✻ thinking · 18s · ↓ 54 tok ");
+	assert.equal(headSeg(31, head, P)?.text, " ✻ thinking · 18s ");
+	assert.equal(headSeg(21, head, P)?.text, " ✻ thinking · 18s ");
+	assert.equal(headSeg(20, head, P)?.text, " ✻ thinking ");
+	assert.equal(headSeg(17, head, P)?.text, " ✻ thinking ");
 	assert.equal(topRule({ ...r, width: 12, hidden: 0 }, head), "── ✻ ───────");
 	assert.equal(topRule({ ...r, width: 5, hidden: 0 }, head), "─────");
 	assert.equal(topRule({ ...r, width: 0, hidden: 0 }), "");
@@ -61,16 +64,15 @@ test("rule escapes are cached per (width, base, bg, mode)", () => {
 
 test("spinner: labels, easing, head in none mode, done message", () => {
 	const run = {} as RunState;
-	resetRun(run, "Crunching", 0);
-	assert.equal(run.textCols, 10);
-	assert.deepEqual(runLabels(run, 900), []);
+	resetRun(run, 0);
+	assert.deepEqual(runLabels(run, 900), [{ id: "state", text: "working" }]);
 	run.responseLen = 400;
 	easeShown(run);
 	assert.equal(run.shownLen, 48); // ceil(400 * 0.12)
 	run.phase = "thinking";
 	assert.deepEqual(runLabels(run, 18_400).map((l) => l.text), ["thinking", "18s", "↓ 12 tok"]);
-	const h = spinnerHead(run, 360, P, false);
-	assert.equal(h.glyph + h.verb, "✻Crunching…");
+	const h = spinnerHead(run, 18_400, P, false);
+	assert.equal(headSeg(80, h, P)?.text, " ✶ thinking · 18s · ↓ 12 tok ");
 	assert.equal(doneMessage("aborted", 3_500, 0), "✻ Interrupted after 3s");
 	assert.equal(doneMessage("stop", 74_000, 9000, (a) => a[0]), "✻ Baked for 1m 14s · 9,000 output tokens — Fresh out of the oven.");
 });

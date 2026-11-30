@@ -26,3 +26,8 @@ The spinner/shimmer portion is derived from pi-claude-shimmer 1.0.7
 (https://github.com/ouzhenkun/pi-claude-shimmer), also MIT:
 
 Copyright (c) 2026 ouzhenkun
+
+The activity animation frames are from cli-spinners
+(https://github.com/sindresorhus/cli-spinners), also MIT:
+
+Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)

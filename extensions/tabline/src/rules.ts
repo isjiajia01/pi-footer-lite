@@ -3,11 +3,12 @@
  * rules can carry a centered "↑/↓ N more" overflow marker. Per-column color escapes come
  * from color.ruleSeqs (cached per width/base/bg/mode), so an idle rule costs one join.
  *
- *   ── ✻ Crunching… 18s · ↓ 54 tok ─────────── ↑ 3 more ────
- *   ^^ LEAD columns, then " glyph verb labels "
+ *   ── ✶ thinking · 18s · ↓ 54 tok ─────────── ↑ 3 more ────
+ *   ^^ LEAD columns, then " glyph labels "
  */
 
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { stripVTControlCharacters } from "node:util";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import * as K from "./color.ts";
 import type { Painter } from "./paint.ts";
 import type { SpinnerHead } from "./spinner.ts";
@@ -32,24 +33,30 @@ export function overflowSeg(W: number, count: number, arrow: "↑" | "↓", minC
 }
 
 /**
- * Shed the state, then duration, then tokens as the rule narrows. Keep the glyph
- * when the verb cannot fit, with room for at least one trailing dash.
+ * Keep the activity visible as the rule narrows, with room for a trailing dash.
+ * Drop the previous thinking duration and metrics before shortening the activity.
  */
 export function headSeg(W: number, head: SpinnerHead, p: Painter): Seg | undefined {
 	const lead = Math.min(K.LEAD, W);
-	const glyphHead = ` ${head.glyph} ${head.verb}`;
-	const headW = 3 + head.verbCols; // " g " + verb
 	const all = head.labels;
-	const candidates = [all, all.filter((l) => l.id !== "state"), all.slice(-1), []];
+	const state = all.find((label) => label.id === "state");
+	const candidates = [all, all.filter((label) => label.id !== "thought"), all.filter((label) => label.id === "state" || label.id === "elapsed"), state ? [state] : []];
 	for (const cand of candidates) {
+		if (!cand.length) continue;
 		const label = cand.map((l) => l.text).join(" · ");
 		const lw = visibleWidth(label);
-		const w = headW + (lw ? 1 + lw : 0) + 1;
+		const w = 4 + lw; // leading space, glyph, label separator, trailing space
 		if (lead + w + 1 > W) continue;
-		const painted = cand.some(l => l.color)
-			? cand.map(l => l.color ? p.color(l.color, l.text) : p.tone("label", l.text)).join(p.tone("label", " · "))
+		const painted = cand.some((l) => l.painted !== undefined)
+			? cand.map((l) => l.painted ?? p.tone("label", l.text)).join(p.tone("label", " · "))
 			: p.tone("label", label);
-		return { col: lead, text: glyphHead + (lw ? " " + painted : "") + " ", width: w };
+		return { col: lead, text: ` ${head.glyph} ${painted} `, width: w };
+	}
+	const labelBudget = W - lead - 5;
+	if (state && labelBudget >= 8) {
+		const label = truncateToWidth(state.painted ?? state.text, labelBudget, "…");
+		const painted = p.mode === "none" ? stripVTControlCharacters(label) : state.painted === undefined ? p.tone("label", label) : label;
+		return { col: lead, text: ` ${head.glyph} ${painted} `, width: 4 + visibleWidth(label) };
 	}
 	return lead + 4 <= W ? { col: lead, text: ` ${head.glyph} `, width: 3 } : undefined;
 }

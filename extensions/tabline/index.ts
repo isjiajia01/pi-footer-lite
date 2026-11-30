@@ -1,15 +1,15 @@
 /**
  * tabline — one extension for pi's editor rules, working spinner and status bar.
  *
- *   ── ✻ Crunching… 18s · ↓ 54 tok ───────────────   top rule (spinner embedded)
+ *   ── ✶ thinking · 18s · ↓ 54 tok ──────────────   top rule (spinner embedded)
  *   ▏ input
  *   ─────────────────────────────────────────────   bottom rule
  *   10.14_Slip ●  main                 1 peer · ● relay
  *   Sonnet 5.5 · low  ctx 9.1% · ch 98.8% · out 13k · 212 tok/s
  *
  * This file only wires pi events to the modules in src/ (see DESIGN.md for the map).
- * Cost model: no timers while idle; exactly one while the agent runs; short-lived ones for
- * the 140ms focus fade and a pulsing dot. Rule strings are cached per (width, color, bg).
+ * The spinner shares one timer across agent runs and animated input prompts. Focus and
+ * live footer indicators have their own timers. Rule strings are cached per width and color.
  * Off switch: /tabline off. Uninstall: delete the directory + /reload.
  * Shimmer derived from pi-claude-shimmer (MIT, ouzhenkun — see LICENSE).
  */
@@ -20,7 +20,7 @@ import { attachBorders, detachBorders, tabEditorFactory } from "./src/editor.ts"
 import { footerFactory } from "./src/footer.ts";
 import { probeMagpieRoute, stopMagpieProbe } from "./src/magpie.ts";
 import { paint } from "./src/paint.ts";
-import { beginTurn, doneMessage, onStreamEvent, onToolExecution, startRun, stopRun } from "./src/spinner.ts";
+import { beginTurn, doneMessage, endTool, finishResponse, onStreamEvent, setWaitingForUser, startRun, startTool, stopRun } from "./src/spinner.ts";
 import { redraw, S } from "./src/state.ts";
 import { addMessage, type Msg } from "./src/stats.ts";
 import { resolveTab, unregisterTab } from "./src/tab.ts";
@@ -74,6 +74,7 @@ export default function tabline(pi: ExtensionAPI) {
 		}
 	});
 	pi.on("session_shutdown", (_e, ctx: any) => {
+		setWaitingForUser(false);
 		stopRun();
 		stopMagpieProbe();
 		detach(ctx);
@@ -92,16 +93,26 @@ export default function tabline(pi: ExtensionAPI) {
 	const beginRun = (_e: unknown, ctx: any) => {
 		if (S.enabled && ctx.mode === "tui" && !S.run.active && attachBorders(true)) startRun(ctx.ui);
 	};
-	pi.on("agent_start", beginRun);
+	let stopReason: string | undefined;
+	pi.on("agent_start", (event, ctx) => {
+		stopReason = undefined;
+		beginRun(event, ctx);
+	});
 	pi.on("turn_start", (event, ctx) => {
 		beginRun(event, ctx);
 		if (S.run.active) beginTurn(S.run, Date.now());
 	});
 	pi.on("tool_execution_start", (event) => {
-		if (S.run.active) onToolExecution(S.run, event.toolCallId, true, Date.now());
+		if (S.run.active) startTool(S.run, event, Date.now());
 	});
 	pi.on("tool_execution_end", (event) => {
-		if (S.run.active) onToolExecution(S.run, event.toolCallId, false, Date.now());
+		if (S.run.active) endTool(S.run, event.toolCallId, Date.now());
+	});
+	pi.on("ui_prompt_start", (_event, ctx) => {
+		if (ctx.mode === "tui" && S.enabled) setWaitingForUser(true);
+	});
+	pi.on("ui_prompt_end", (_event, ctx) => {
+		if (ctx.mode === "tui") setWaitingForUser(false);
 	});
 	pi.on("message_start", () => { S.streamStart = undefined; });
 	pi.on("message_update", (event: any) => {
@@ -111,23 +122,35 @@ export default function tabline(pi: ExtensionAPI) {
 	pi.on("message_end", (e: any, ctx: any) => {
 		const m = e?.message as Msg | undefined;
 		if (m?.role === "assistant") {
-			S.run.out += m.usage?.output ?? 0;
-			addMessage(S.stats, m, Date.now(), S.streamStart);
+			const now = Date.now();
+			if (S.run.active) {
+				finishResponse(S.run, now);
+				S.run.out += m.usage?.output ?? 0;
+			}
+			addMessage(S.stats, m, now, S.streamStart);
 			S.streamStart = undefined;
 			probeMagpieRoute(ctx);
 		} else if (m?.role === "toolResult") addMessage(S.stats, m, Date.now(), undefined);
 		redraw();
 	});
-	pi.on("agent_end", (event: any, ctx: any) => {
+	pi.on("agent_end", (event, ctx) => {
 		S.stats.dirty = true;
 		probeMagpieRoute(ctx);
 		if (!S.run.active) { redraw(); return; }
+		finishResponse(S.run, Date.now());
+		const last = event.messages.findLast((message) => message.role === "assistant");
+		stopReason = last?.stopReason;
+	});
+	pi.on("agent_before_settle", ({ outcome }) => {
+		if (outcome === "error") stopReason = "error";
+	});
+	pi.on("agent_settled", (event, ctx) => {
+		if (!S.run.active) return;
 		const elapsed = Date.now() - S.run.start;
 		const outTokens = S.run.out;
 		stopRun();
 		redraw();
-		const last = [...(event?.messages ?? [])].reverse().find((m: any) => m?.role === "assistant");
-		ctx.ui?.notify?.(paint.tone("label", doneMessage(last?.stopReason, elapsed, outTokens)), "info");
+		ctx.ui.notify(paint.tone("label", doneMessage(event.aborted ? "aborted" : stopReason, elapsed, outTokens)), "info");
 	});
 
 	// The advisor has no startup scan or event hooks; even its modules load on demand.
@@ -149,6 +172,7 @@ export default function tabline(pi: ExtensionAPI) {
 			const a = (args ?? "").trim();
 			if (a === "off") {
 				S.enabled = false;
+				setWaitingForUser(false);
 				stopRun();
 				detach(ctx);
 				ctx.ui.setFooter(undefined);

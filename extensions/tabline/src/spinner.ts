@@ -1,69 +1,82 @@
 /**
  * Working spinner: run lifecycle, the single run timer, and the per-frame head
- * (glyph + shimmered verb + labels) that rules.ts embeds into the top rule.
+ * (animated glyph + a shimmered activity label) that rules.ts embeds into the top rule.
  * Shimmer derived from pi-claude-shimmer 1.0.7 (MIT, ouzhenkun — see LICENSE).
  *
- * Cost: exactly one setInterval while a run is active (55ms with motion, else 120ms);
- * none otherwise. pi's own loader is hidden (setWorkingIndicator({frames: []})) so its
- * timer stops too.
+ * One frame timer serves active runs and animated input prompts (55 ms with motion,
+ * 120 ms without). Pi's Working loader is hidden with setWorkingIndicator({frames: []}).
  */
 
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { basename } from "node:path";
+import { stripVTControlCharacters } from "node:util";
+import type { ToolExecutionStartEvent } from "@earendil-works/pi-coding-agent";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import * as K from "./color.ts";
-import { wave } from "./animate.ts";
 import { fmtDur, kfmt } from "./format.ts";
 import { paint, term, type Painter } from "./paint.ts";
-import { redraw, S, type RunPhase, type RunState } from "./state.ts";
+import { redraw, S, type RunPhase, type RunState, type ToolActivity, type ToolActivityKind } from "./state.ts";
 
-export const VERBS = [
-	"Scampering", "Brewing", "Crafting", "Pondering", "Tinkering", "Analyzing", "Architecting", "Assembling", "Baking", "Balancing",
-	"Beavering", "Blueprinting", "Boiling", "Braiding", "Buffing", "Building", "Calculating", "Cerebrating", "Chiseling", "Churning",
-	"Clinking", "Cobbling", "Cogitating", "Composing", "Computing", "Concocting", "Conjuring", "Cooking", "Crunching", "Deciphering",
-	"Distilling", "Discombobulating", "Doodling", "Elucidating", "Fermenting", "Fiddling", "Finagling", "Flibbertigibbeting", "Fluttering",
-	"Foraging", "Forging", "Frolicking", "Frosting", "Gallivanting", "Generating", "Glimmering", "Hatching", "Herding", "Humming",
-	"Ideating", "Incubating", "Juggling", "Kneading", "Laminating", "Marbling", "Muddling", "Mulling", "Musing", "Noodling",
-	"Percolating", "Pickling", "Pinwheeling", "Puzzling", "Quilting", "Ricocheting", "Ruminating", "Scooting", "Scribbling", "Sifting",
-	"Simmering", "Sketching", "Spelunking", "Spinning", "Synthesizing", "Untangling", "Wandering", "Whirring", "Wibbling", "Whittling",
-	"Wrangling", "Zigzagging",
-];
 export const DONE = ["Baked", "Brewed", "Churned", "Cogitated", "Cooked", "Crunched", "Percolated", "Pondered", "Sautéed", "Scampered", "Tinkered", "Worked"];
 export const QUIPS = ["Fresh out of the oven.", "Nailed it. Probably.", "Tea break earned.", "Another one for the books.", "No bugs were harmed.", "That went smoothly.", "Stretch your legs!", "Ready for the next quest."];
-/**
- * Claude Code's working indicator: six dingbats of growing ink, then the same six in reverse,
- * exactly as Spinner/utils.ts builds it. ✱ (U+2731) is upstream's width fix for ✳ (U+2733),
- * which emoji-aware width tables count as two columns and which made frames jitter.
- */
-export const GLYPH_FRAMES = ["·", "✢", "✱", "✶", "✻", "✽", "✽", "✻", "✶", "✱", "✢", "·"];
+export type ActivityKind = RunPhase | ToolActivityKind | "user" | "retry" | "compaction" | "branchSummary";
 
-export const GLYPH_INTERVAL = 120;
+// Single-column entries from sindresorhus/cli-spinners (MIT, see LICENSE), with a static frame for reduced motion.
+export const ACTIVITY_ANIMATIONS = {
+	working: { frames: ["◜", "◠", "◝", "◞", "◡", "◟"], interval: 100, still: "◜" }, // arc
+	requesting: { frames: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"], interval: 80, still: "⠋" }, // dots
+	thinking: { frames: ["✶", "✸", "✹", "✺", "✹", "✷"], interval: 70, still: "✶" }, // star
+	responding: { frames: ["▏", "▎", "▍", "▌", "▋", "▊", "▉", "▊", "▋", "▌", "▍", "▎"], interval: 120, still: "▌" }, // growHorizontal
+	"tool-input": { frames: ["◰", "◳", "◲", "◱"], interval: 180, still: "◰" }, // squareCorners
+	tools: { frames: ["-", "\\", "|", "/"], interval: 130, still: "|" }, // line
+	reading: { frames: ["◉", "◎"], interval: 100, still: "◉" }, // toggle9
+	editing: { frames: ["▖", "▘", "▝", "▗"], interval: 120, still: "▖" }, // boxBounce
+	writing: { frames: ["▁", "▃", "▄", "▅", "▆", "▇", "▆", "▅", "▄", "▃"], interval: 120, still: "▅" }, // growVertical
+	searching: { frames: ["⠁", "⠂", "⠄", "⠂"], interval: 120, still: "⠂" }, // bounce
+	testing: { frames: ["□", "■"], interval: 120, still: "□" }, // toggle3
+	user: { frames: ["◍", "◌"], interval: 100, still: "◍" }, // toggle8
+	retry: { frames: ["←", "↖", "↑", "↗", "→", "↘", "↓", "↙"], interval: 100, still: "↻" }, // arrow
+	compaction: { frames: ["▓", "▒", "░"], interval: 100, still: "▓" }, // noise
+	branchSummary: { frames: ["┤", "┘", "┴", "└", "├", "┌", "┬", "┐"], interval: 100, still: "┬" }, // pipe
+} satisfies Record<ActivityKind, { frames: string[]; interval: number; still: string }>;
+
 const SHIMMER_PERIOD = 2000;
-const SIGMA = 2.5;
-const THINKING_GLOW_DELAY = 3000;
+const THINKING_DURATION_THRESHOLD = 3000;
 const THOUGHT_DURATION = 3500;
-const WAITING_DELAY = 8000;
-export const FRAME_MS = term.motion ? 55 : GLYPH_INTERVAL; // ~18fps
+const PHASE_LABELS = {
+	working: "working",
+	requesting: "waiting for response",
+	thinking: "thinking",
+	responding: "responding",
+	"tool-input": "preparing tool",
+	tools: "running tools",
+} satisfies Record<RunPhase, string>;
+
+const FILE_ACTIONS = new Map<string, ToolActivityKind>([["read", "reading"], ["edit", "editing"], ["write", "writing"]]);
+const TOOL_ACTIONS = new Map<string, ToolActivity>([
+	["grep", { kind: "searching", text: "searching files" }], ["find", { kind: "searching", text: "finding files" }],
+	["ls", { kind: "reading", text: "listing files" }], ["web_search", { kind: "searching", text: "searching the web" }],
+	["fetch_content", { kind: "reading", text: "fetching content" }], ["tool_search", { kind: "searching", text: "searching tools" }],
+	["codemode", { kind: "tools", text: "running script" }], ["subagent", { kind: "tools", text: "running subagent" }],
+]);
+const TEST_COMMAND = /^(?:(?:npm|pnpm|yarn|bun|cargo|go|swift)[ \t]+test|node[ \t]+--test|vitest|jest|pytest)(?:[ \t]+[\w./:@=+-]+)*$/;
+export const FRAME_MS = term.motion ? 55 : 120; // ~18fps with motion
 
 const pick = <X,>(a: X[]) => a[Math.floor(Math.random() * a.length)];
-// Like Painter's escapes, shimmer endpoints follow the palette revision. Convert
-// only on the first animated frame after a theme change, never per glyph/frame.
 let shimmerRevision = -1;
-let brandLab: K.Lab, highlightLab: K.Lab, labelLab: K.Lab, secondaryLab: K.Lab;
+let brandLab: K.Lab, highlightLab: K.Lab;
+const segmenter = new Intl.Segmenter();
+let lastLabel: { text: string; width: number; glyphs: { text: string; col: number }[] } | undefined;
 
-let runTimer: ReturnType<typeof setInterval> | undefined;
+let frameTimer: ReturnType<typeof setInterval> | undefined;
 let indicatorUi: any;
 
-/** Reset `run` for a new run with the given verb (pure; exported for tests). */
-export function resetRun(run: RunState, verb: string, now: number): void {
+export function resetRun(run: RunState, now: number): void {
 	run.active = true;
-	run.verb = verb;
-	run.text = verb + "…";
-	run.colStart = [];
-	let c = 0;
-	for (const ch of run.text) { run.colStart.push(c); c += Math.max(1, visibleWidth(ch)); }
-	run.textCols = c;
 	run.start = now;
-	run.activeTools = new Set();
-	beginTurn(run, now);
+	run.activeTools = new Map();
+	run.thought = undefined;
+	run.phase = "working";
+	run.phaseStartedAt = now;
 	run.responseLen = 0; run.shownLen = 0; run.out = 0;
 }
 
@@ -75,20 +88,36 @@ export function easeShown(run: RunState): void {
 
 export function startRun(ui: any): void {
 	if (S.run.active) return;
-	resetRun(S.run, pick(VERBS), Date.now());
+	resetRun(S.run, Date.now());
 	indicatorUi = ui;
 	ui?.setWorkingIndicator?.({ frames: [] }); // we draw the spinner; stops pi's loader timer
-	runTimer = setInterval(() => { easeShown(S.run); redraw(); }, FRAME_MS);
-	runTimer.unref?.();
+	syncFrameTimer();
 	redraw();
 }
 
 export function stopRun(): void {
-	if (runTimer) clearInterval(runTimer);
-	runTimer = undefined;
 	S.run.active = false;
+	S.run.activeTools.clear();
 	try { indicatorUi?.setWorkingIndicator?.(); } catch {}
 	indicatorUi = undefined;
+	syncFrameTimer();
+}
+
+export function setWaitingForUser(waiting: boolean): void {
+	S.waitingForUserSince = waiting ? S.waitingForUserSince ?? Date.now() : undefined;
+	syncFrameTimer();
+	redraw();
+}
+
+function syncFrameTimer(): void {
+	const live = S.enabled && (S.run.active || (term.motion && S.waitingForUserSince !== undefined));
+	if (live && !frameTimer) {
+		frameTimer = setInterval(() => { if (S.run.active) easeShown(S.run); redraw(); }, FRAME_MS);
+		frameTimer.unref?.();
+	} else if (!live && frameTimer) {
+		clearInterval(frameTimer);
+		frameTimer = undefined;
+	}
 }
 
 export function beginTurn(run: RunState, now: number): void {
@@ -102,20 +131,43 @@ function setPhase(run: RunState, phase: RunPhase, now: number): void {
 	if (run.phase === phase) return;
 	if (run.phase === "thinking") {
 		const duration = now - run.phaseStartedAt;
-		if (duration >= THINKING_GLOW_DELAY) run.thought = { duration, endedAt: now };
-	} else if (phase === "thinking") run.thought = undefined;
+		if (duration >= THINKING_DURATION_THRESHOLD) run.thought = { duration, endedAt: now };
+	}
+	if (phase === "thinking") run.thought = undefined;
 	run.phase = phase;
 	run.phaseStartedAt = now;
 }
 
-/** Tool IDs keep the tool animation active until every overlapping call has finished. */
-export function onToolExecution(run: RunState, id: string, running: boolean, now: number): void {
-	if (running) {
-		run.activeTools.add(id);
-		setPhase(run, "tools", now);
-	} else if (run.activeTools.delete(id) && run.activeTools.size === 0) {
-		setPhase(run, "responding", now);
+function toolActivity(name: string, args: ToolExecutionStartEvent["args"]): ToolActivity {
+	const kind = FILE_ACTIONS.get(name);
+	if (kind) {
+		const file = typeof args?.path === "string" ? basename(args.path) : "";
+		const detail = stripVTControlCharacters(file).replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").trim();
+		return { kind, text: detail ? `${kind} ${stripVTControlCharacters(truncateToWidth(detail, 24, "…"))}` : kind };
 	}
+	if (name === "bash") {
+		return typeof args?.command === "string" && TEST_COMMAND.test(args.command.trim())
+			? { kind: "testing", text: "running tests" }
+			: { kind: "tools", text: "running command" };
+	}
+	const known = TOOL_ACTIONS.get(name);
+	if (known) return known;
+	const detail = typeof name === "string" ? stripVTControlCharacters(name).replace(/[^\w.-]/g, " ").trim() : "";
+	return { kind: "tools", text: detail ? `running ${stripVTControlCharacters(truncateToWidth(detail, 24, "…"))}` : PHASE_LABELS.tools };
+}
+
+/** Keep tool status active until every overlapping call has finished. */
+export function startTool(run: RunState, event: ToolExecutionStartEvent, now: number): void {
+	run.activeTools.set(event.toolCallId, toolActivity(event.toolName, event.args));
+	setPhase(run, "tools", now);
+}
+
+export function endTool(run: RunState, id: string, now: number): void {
+	if (run.activeTools.delete(id) && run.activeTools.size === 0) finishResponse(run, now);
+}
+
+export function finishResponse(run: RunState, now: number): void {
+	if (!run.activeTools.size) setPhase(run, "working", now);
 }
 
 export function onStreamEvent(run: RunState, evt: { type?: string; delta?: unknown }, now: number): void {
@@ -126,9 +178,12 @@ export function onStreamEvent(run: RunState, evt: { type?: string; delta?: unkno
 	}
 	if (run.activeTools.size) return;
 	switch (type) {
-		case "thinking_start":
-		case "thinking_delta": setPhase(run, "thinking", now); break;
+		case "thinking_delta":
+			if (typeof evt.delta === "string" && evt.delta.trim()) setPhase(run, "thinking", now);
+			break;
 		case "thinking_end":
+			if (run.phase === "thinking") finishResponse(run, now);
+			break;
 		case "text_start":
 		case "text_delta": setPhase(run, "responding", now); break;
 		case "toolcall_start":
@@ -139,22 +194,26 @@ export function onStreamEvent(run: RunState, evt: { type?: string; delta?: unkno
 /** Visible spinner and optional state, duration, and token labels. */
 export interface SpinnerHead {
 	glyph: string;
-	verb: string;
-	/** Visible columns of `verb` (escapes excluded). */
-	verbCols: number;
-	labels: { id: "state" | "elapsed" | "tokens"; text: string; color?: K.C }[];
+	labels: { id: "state" | "elapsed" | "tokens" | "thought"; text: string; painted?: string }[];
+}
+
+type Activity = { kind: ActivityKind; text: string };
+
+function currentActivity(run: RunState): Activity {
+	let activity: Activity = { kind: run.phase, text: PHASE_LABELS[run.phase] };
+	if (run.phase === "tools") {
+		// A child call takes priority until it ends, then the active parent becomes visible again.
+		for (const tool of run.activeTools.values()) activity = tool;
+	}
+	return activity;
 }
 
 /** Uncolored labels for a run at `now` (pure). Tokens ≈ shown chars / 4. */
-export function runLabels(run: RunState, now: number): SpinnerHead["labels"] {
-	const labels: SpinnerHead["labels"] = [];
+export function runLabels(run: RunState, now: number, activity = currentActivity(run)): SpinnerHead["labels"] {
+	const labels: SpinnerHead["labels"] = [{ id: "state", text: activity.text }];
 	const elapsed = now - run.start;
-	const inPhase = now - run.phaseStartedAt;
-	if (run.phase === "thinking") labels.push({ id: "state", text: "thinking" });
-	else if (run.phase === "tools") labels.push({ id: "state", text: "running tools" });
-	else if (run.phase === "requesting" && inPhase >= WAITING_DELAY) labels.push({ id: "state", text: "waiting" });
-	else if (run.thought && now - run.thought.endedAt < THOUGHT_DURATION) {
-		labels.push({ id: "state", text: `thought for ${fmtDur(run.thought.duration)}`});
+	if ((run.phase === "working" || run.phase === "responding") && run.thought && now - run.thought.endedAt < THOUGHT_DURATION) {
+		labels.push({ id: "thought", text: `thought for ${fmtDur(run.thought.duration)}` });
 	}
 	if (elapsed > 1000) labels.push({ id: "elapsed", text: fmtDur(elapsed) });
 	const tokens = Math.round(run.shownLen / 4);
@@ -162,45 +221,57 @@ export function runLabels(run: RunState, now: number): SpinnerHead["labels"] {
 	return labels;
 }
 
-export function spinnerHead(run: RunState, now: number, p: Painter = paint, motion = term.motion): SpinnerHead {
-	const animate = motion && p.mode === "truecolor";
-	const elapsed = Math.max(0, now - run.start);
-	const frames = GLYPH_FRAMES;
-	const glyph = animate ? frames[Math.floor(elapsed / GLYPH_INTERVAL) % frames.length] : "✻";
-	const labels = runLabels(run, now);
-	if (!animate) {
-		return { glyph: p.tone("brand", glyph), verb: p.tone("brand", run.text), verbCols: run.textCols, labels };
-	}
+function shimmerLabel(text: string, elapsed: number, p: Painter): string {
 	if (shimmerRevision !== K.themeRevision) {
 		brandLab = K.srgbToOklab(K.TOKEN.brand.rgb);
 		highlightLab = K.srgbToOklab(K.TOKEN.brandHighlight.rgb);
-		labelLab = K.srgbToOklab(K.TOKEN.label.rgb);
-		secondaryLab = K.srgbToOklab(K.TOKEN.secondary.rgb);
 		shimmerRevision = K.themeRevision;
 	}
-	const n = run.textCols;
-	const pad = 2 * SIGMA;
-	const inPhase = Math.max(0, now - run.phaseStartedAt);
-	const position = (inPhase % SHIMMER_PERIOD) / SHIMMER_PERIOD;
-	const progress = run.phase === "requesting" ? position : 1 - position;
-	const x = -pad + (n - 1 + 2 * pad) * progress;
-	const intensity = (col: number) => Math.exp(-0.5 * ((col - x) / SIGMA) ** 2);
-	const seqOf = (k: number) => (k < 0.02 ? p.seq("brand") : K.fgSeq({ rgb: K.mixLab(brandLab, highlightLab, k), a16: 33 }, p.mode));
-	if (run.phase === "thinking" && inPhase >= THINKING_GLOW_DELAY) {
-		labels[0].color = { rgb: K.mixLab(labelLab, secondaryLab, wave(inPhase - THINKING_GLOW_DELAY - 500, 2000)), a16: K.TOKEN.label.a16 };
+	if (lastLabel?.text !== text) {
+		let width = 0;
+		const glyphs = Array.from(segmenter.segment(text), ({ segment }) => {
+			const columns = visibleWidth(segment);
+			const glyph = { text: segment, col: width + columns / 2 };
+			width += columns;
+			return glyph;
+		});
+		lastLabel = { text, width, glyphs };
 	}
-	if (run.phase === "tools") {
-		const color = seqOf(0.55 * wave(inPhase - 500, 2000));
-		return { glyph: color + glyph + K.RESET_FG, verb: color + run.text + K.RESET_FG, verbCols: n, labels };
+	const { width, glyphs } = lastLabel;
+	const sigma = 2.5;
+	const padding = 3 * sigma;
+	const x = (elapsed % SHIMMER_PERIOD) / SHIMMER_PERIOD * (width + 2 * padding) - padding;
+	const base = p.seq("brand");
+	let styled = "";
+	let previous = "";
+	for (const glyph of glyphs) {
+		const intensity = Math.exp(-0.5 * ((glyph.col - x) / sigma) ** 2);
+		const color = intensity < 0.02 ? base : K.fgSeq({ rgb: K.mixLab(brandLab, highlightLab, intensity), a16: K.TOKEN.brand.a16 }, p.mode);
+		if (color !== previous) styled += color;
+		styled += glyph.text;
+		previous = color;
 	}
-	let verb = "", last = "", i = 0;
-	for (const ch of run.text) {
-		const s = seqOf(intensity(run.colStart[i++]));
-		if (s !== last) { verb += s; last = s; }
-		verb += ch;
-	}
-	verb += K.RESET_FG;
-	return { glyph: seqOf(0.5 * intensity(0)) + glyph + K.RESET_FG, verb, verbCols: run.textCols, labels };
+	return styled + K.RESET_FG;
+}
+
+export function activityHead(
+	activity: Activity,
+	elapsed: number,
+	p: Painter = paint,
+	motion = term.motion,
+	labels: SpinnerHead["labels"] = [{ id: "state", text: activity.text }],
+): SpinnerHead {
+	const age = Math.max(0, elapsed);
+	const animate = motion && p.mode === "truecolor";
+	const { frames, interval, still } = ACTIVITY_ANIMATIONS[activity.kind];
+	const glyph = animate ? frames[Math.floor(age / interval) % frames.length] : still;
+	labels[0].painted = animate ? shimmerLabel(activity.text, age, p) : p.tone("brand", activity.text);
+	return { glyph: p.tone("brand", glyph), labels };
+}
+
+export function spinnerHead(run: RunState, now: number, p: Painter = paint, motion = term.motion): SpinnerHead {
+	const activity = currentActivity(run);
+	return activityHead(activity, now - run.phaseStartedAt, p, motion, runLabels(run, now, activity));
 }
 
 /** Completion notice text (uncolored). `stopReason` of the last assistant message decides the wording. */

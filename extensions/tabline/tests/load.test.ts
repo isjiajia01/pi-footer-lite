@@ -25,7 +25,8 @@ test("pi's loader loads index.ts and registers /tabline + lifecycle handlers", a
 	const ext = r.extensions[0];
 	assert.ok(ext.commands.has("tabline"));
 	assert.ok(ext.commands.has("tune"));
-	for (const ev of ["session_start", "session_shutdown", "agent_start", "turn_start", "message_update", "message_end", "agent_end"])
+	for (const ev of ["session_start", "session_shutdown", "agent_start", "turn_start", "message_update", "message_end",
+		"tool_execution_start", "tool_execution_end", "ui_prompt_start", "ui_prompt_end", "agent_end", "agent_before_settle", "agent_settled"])
 		assert.ok(ext.handlers.has(ev), `handler ${ev}`);
 });
 

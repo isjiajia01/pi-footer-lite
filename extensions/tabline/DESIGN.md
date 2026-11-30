@@ -4,7 +4,7 @@ One pi extension that owns three surfaces: the editor's **top rule** (with the w
 spinner embedded), the **bottom rule**, and a two-line **footer**.
 
 ```
-── ✻ Crunching… 18s · ↓ 54 tok ─────────────── ↑ 3 more ──   top rule (spinner while running)
+── ✶ thinking · 18s · ↓ 54 tok ────────────── ↑ 3 more ──   top rule (spinner while running)
 ▏ input
 ──────────────────────────────────────────────────────────   bottom rule (↓ N more when scrolled)
 10.14_Slip ●  main                      iPhone · 1 peer · ● push · ● relay
@@ -44,10 +44,10 @@ the unit tests cover.
 
 - **`S` (state.ts)**: `enabled`, `tui`, `bg` (terminal background), `tab {key, index, active, dim}`,
   `focusP` (0 = dim … 1 = focused), `stats: Stats`, `streamStart`, `run: RunState`.
-- **`RunState`**: `active, verb, text, colStart[], textCols, start, thinking, requesting,
-  responseLen, shownLen, out`. `shownLen` eases toward `responseLen` once per frame
+- **`RunState`**: `active`, `start`, `phase`, `phaseStartedAt`, `thought`, `activeTools`,
+  `responseLen`, `shownLen`, `out`. `shownLen` eases toward `responseLen` once per frame
   (at least 3 characters or 12% of the gap). Tokens shown ≈ `shownLen / 4`. The arrow is `↑`
-  until the first delta arrives, then `↓`.
+  while waiting for a response and `↓` during the other phases.
 - **`Stats`**: `outTotal` (assistant + toolResult output plus usage, compaction and
   branch_summary entries, which matches pi's own ↓ total), `lastMsg` (last non-error and
   non-aborted assistant message), `tokPerSec` (last streamed message, only when it took
@@ -75,10 +75,7 @@ Footer: `collect(ctx, data, width, contextPercent)` → each segment `render(f, 
 `tabline: render error (/tabline off)` instead of breaking pi.
 
 Rules: `renderTop` / `renderBottom` (editor.ts) → `topRule` / `bottomRule` (rules.ts) with
-`{width, hidden, base: tabColor(), bg: S.bg, p: paint}`. The fallbacks are:
-- tabline off → pi's own border;
-- idle while another extension's editor shows its embedded working indicator → that border;
-- too narrow for the verb → spinner glyph only, then a plain rule at widths below six columns.
+`{width, hidden, base: tabColor(), bg: S.bg, p: paint}`. Pi's retry, compaction, and branch summary messages take priority and use the matching tabline animation. Pi owns their lifecycle and countdown. Other embedded indicators show through while idle. A narrow rule drops thinking duration and metrics before truncating the activity label. The smallest widths show only the glyph or a plain rule.
 
 Editor ownership: if no extension has set an editor component, we install `TabEditor`.
 Otherwise we find the single mounted editor by duck typing, remember its ancestors, and patch its two border methods
@@ -109,14 +106,11 @@ red on disconnect/offline/error/fail/closed/lost, and pulsing amber on waiting/p
 
 - No timers while idle/focused **and no segment reports `live`**. The footer and rules render
   only when pi asks. A waiting relay can keep its pulse interval alive while the agent is idle.
-- While the agent runs it owns one `setInterval` (`spinner.ts`): 55ms with motion, 120ms without.
-  Each `turn_start` begins a request phase and preserves the run-wide elapsed and token estimates.
-  Stream events move it into thinking, response, or tool input. Actual tool call IDs drive the tool
-  indicator until the last call ends. The same clock drives the sweep, tool pulse, thinking glow,
-  and temporary thinking-duration label. The glyph ladder is Claude Code's own: six dingbats
-  of growing ink (· ✢ ✱ ✶ ✻ ✽) ping-ponged into a fixed 12-frame breath at 120 ms per frame.
-  Reduced motion uses a static glyph.
-  pi's own loader is hidden with `setWorkingIndicator({frames: []})` so its timer stops as well.
+- `spinner.ts` runs one shared interval while the agent is active or a blocking prompt is animating. It runs at 55 ms with motion and 120 ms without.
+  Each `turn_start` begins the request phase. The run continues until `agent_settled`, including automatic retries and queued continuations.
+  A non-empty reasoning delta starts the thinking phase. Stream events and message completion move it through response and tool preparation. Active tool call IDs preserve the tool indicator across overlapping calls. A blocking extension prompt temporarily shows `waiting for you`.
+  Activities select a single-column animation from `cli-spinners`. A highlight crosses the status label every 2 s. Elapsed time and token text keep their regular color. Reduced motion uses a static icon and label.
+  `setWorkingIndicator({frames: []})` stops Pi's `Working` loader timer. Pi still owns the retry, compaction, and branch summary indicators.
 - Additional timers can coexist: focus fade (16ms ticks for 140ms, then it stops itself) and
   pulse (80ms, while a segment is `live`, potentially indefinitely). Both are in `animate.ts`
   and unref'd; shutdown clears them.
@@ -125,7 +119,7 @@ red on disconnect/offline/error/fail/closed/lost, and pulsing amber on waiting/p
 - Fitting footer lines skip the ANSI/grapheme truncation pass after a cached width check;
   overflowing pinned pieces still use pi's original truncation semantics.
 - `tab.ts` runs one `git rev-parse` (500ms timeout) per session_start.
-- Motion (shimmer, fade, pulse) needs a truecolor TTY, and `NO_MOTION=1` / `REDUCE_MOTION=1`
+- Motion (spinner, fade, pulse) needs a truecolor TTY, and `NO_MOTION=1` / `REDUCE_MOTION=1`
   turn it off. `NO_COLOR` turns color off.
 
 ## How to add a footer segment
@@ -185,8 +179,8 @@ appearance change, tabline re-queries the background and uses the reported schem
 `applyTheme()` increments a palette revision. Each already-created `Painter` regenerates
 its cached token escapes lazily once per revision; `sep` is a getter, not a frozen painted
 string. Theme sync also refreshes `S.tab.active/dim`, which are cached before footer attach.
-Animated shimmer also caches its two OKLab endpoints by palette revision; the first animated
-frame after an appearance change refreshes them, with no per-frame color conversion.
+The spinner caches its OKLab color endpoints by palette revision and refreshes them on the first
+animated frame after an appearance change.
 
 ## Tests
 
@@ -194,8 +188,8 @@ Run `node --test "tests/*.test.ts"` (Node 23 or later runs `.ts` natively). `@ea
 and `pi-tui` must resolve from the repo. In the staging repo they are gitignored symlinks into
 the pi install under `node_modules/`.
 
-- `tests/shimmer.test.ts` samples the 2s cycle every 5ms and at each exact character highlight
-  peak, including thinking/duration and both token arrows. It checks live theme round-trips
+- `tests/shimmer.test.ts` samples the 2s sweep every 5ms, checks animation frames and Unicode
+  label widths, and exercises both token arrows. It checks live theme round-trips
   and ≥4.5:1 light contrast for every rendered glyph; ANSI-16 checks default-foreground
   output against a documented readable fixture, not arbitrary user terminal palettes.
 - `tests/theme.test.ts` reproduces a painter constructed before theme detection, checks

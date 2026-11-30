@@ -197,6 +197,7 @@ await emit("turn_start");
 rec("timers after turn_start", timers.size);
 await emit("message_start");
 await emit("message_update", { assistantMessageEvent: { type: "thinking_start" } });
+rulesAt("waiting for first content", [80, 24], [0]);
 await emit("message_update", { assistantMessageEvent: { type: "thinking_delta", delta: "x".repeat(400) } });
 tick(10);
 rulesAt("thinking", [120, 40, 30, 24, 20, 12], [0, 3]);
@@ -207,10 +208,16 @@ tick(25);
 NOW += 74_000;
 tick(1);
 rulesAt("streaming", [120, 40, 30], [0, 3]);
+await emit("message_update", { assistantMessageEvent: { type: "toolcall_start" } });
+rulesAt("preparing tool", [80], [0]);
 await emit("message_end", { message: { role: "assistant", usage: { input: 1, output: 9000, cacheRead: 5000 } } });
 footerAt("running", [120, 56]);
-await emit("tool_execution_start", { toolCallId: "a" });
-await emit("tool_execution_start", { toolCallId: "b" });
+await emit("tool_execution_start", { toolCallId: "a", toolName: "read", args: { path: "src/app.ts" } });
+rulesAt("reading", [80], [0]);
+await emit("tool_execution_start", { toolCallId: "b", toolName: "bash", args: { command: "npm test" } });
+await emit("ui_prompt_start");
+rulesAt("waiting for user", [80], [0]);
+await emit("ui_prompt_end");
 tick(10);
 await emit("tool_execution_end", { toolCallId: "a" });
 rulesAt("parallel tool still running", [80], [0]);
@@ -220,8 +227,24 @@ await emit("message_end", { message: { role: "toolResult", usage: { output: 7 } 
 await emit("turn_start");
 rulesAt("next request", [80], [0]);
 rec("next turn timers", timers.size);
+await emit("agent_end", { messages: [{ role: "assistant", stopReason: "error" }] });
+rec("notices before settlement", notes.slice());
+for (const [kind, message] of [
+	["retry", "Retrying (1/3) in 3s... (esc to cancel)"],
+	["compaction", "Compacting context... (esc to cancel)"],
+	["branchSummary", "Summarizing branch... (esc to cancel)"],
+]) {
+	editor.workingStatusIndicator = { kind, message };
+	rec(`native ${kind} while active`, editor.renderTopBorder(80, 0));
+}
+editor.workingStatusIndicator = { kind: "retry" };
+rec("native fallback without message", editor.renderTopBorder(80, 0));
+editor.workingStatusIndicator = undefined;
+await emit("agent_start");
+await emit("turn_start");
 await emit("agent_end", { messages: [{ role: "assistant", stopReason: "stop" }] });
-rec("timers after agent_end", timers.size);
+await emit("agent_settled", { aborted: false });
+rec("timers after agent_settled", timers.size);
 rec("notes", notes.slice());
 rec("indicator after end", indicator.slice());
 footerAt("after run", [120]);
@@ -231,8 +254,16 @@ for (const stop of ["aborted", "error"]) {
 	await emit("agent_start");
 	NOW += 3_500;
 	await emit("agent_end", { messages: [{ role: "assistant", stopReason: stop }] });
+	await emit("agent_settled", { aborted: stop === "aborted" });
 }
 rec("notes 2", notes.slice());
+await emit("ui_prompt_start");
+rulesAt("idle waiting for user", [80], [0]);
+rec("idle prompt timers", timers.size);
+tick(3);
+rulesAt("idle waiting for user after tick", [80], [0]);
+await emit("ui_prompt_end");
+rec("timers after idle prompt", timers.size);
 // working indicator from another extension while idle → fallback
 editor.workingStatusIndicator = {};
 rec("foreign indicator idle top", editor.renderTopBorder(80, 0));
@@ -262,6 +293,7 @@ rec("off timers", timers.size);
 await emit("agent_start");
 rec("off run timers", timers.size);
 await emit("agent_end", { messages: [] });
+await emit("agent_settled", { aborted: false });
 await commands.get("tabline").handler("on", ctx);
 rulesAt("on", [80], [0]);
 footerAt("on", [80]);

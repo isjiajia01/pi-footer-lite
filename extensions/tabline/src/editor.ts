@@ -3,22 +3,33 @@
  *   1. No other extension owns the editor → we install TabEditor (a CustomEditor).
  *   2. Another extension's editor is mounted → we decorate its renderTop/BottomBorder in
  *      place and restore the original descriptors on detach (never re-run its factory).
- * Fallbacks: tabline off → pi's border; idle with another extension's embedded working
- * status indicator → that indicator's border.
+ * Pi supplies the retry, compaction and branch summary messages. Tabline styles
+ * their border text while Pi continues to own their timers and cancellation.
  */
 
 import { CustomEditor } from "@earendil-works/pi-coding-agent";
 import { paint } from "./paint.ts";
 import { bottomRule, topRule, type RuleInput } from "./rules.ts";
-import { spinnerHead } from "./spinner.ts";
+import { activityHead, spinnerHead } from "./spinner.ts";
 import { redraw, S, tabColor } from "./state.ts";
 
 const ruleInput = (width: number, hidden: number): RuleInput => ({ width, hidden, base: tabColor(), bg: S.bg, p: paint });
 
-export function renderTop(width: number, hidden: number, fallback: () => string, indicator?: unknown): string {
+export function renderTop(width: number, hidden: number, fallback: () => string, indicator?: { kind?: string; message?: unknown }): string {
 	if (!S.enabled) return fallback();
+	const now = Date.now();
+	const rule = ruleInput(width, hidden);
+	const kind = indicator?.kind;
+	if (kind === "retry" || kind === "compaction" || kind === "branchSummary") {
+		// Pi's Loader updates this message in place during the native retry countdown.
+		const text = indicator?.message;
+		return typeof text === "string" && text ? topRule(rule, activityHead({ kind, text }, now)) : fallback();
+	}
+	if (S.waitingForUserSince !== undefined) {
+		return topRule(rule, activityHead({ kind: "user", text: "waiting for you" }, now - S.waitingForUserSince));
+	}
 	if (!S.run.active && indicator && width > 0) return fallback();
-	return topRule(ruleInput(width, hidden), S.run.active ? spinnerHead(S.run, Date.now()) : undefined);
+	return topRule(rule, S.run.active ? spinnerHead(S.run, now) : undefined);
 }
 
 export function renderBottom(width: number, hidden: number, fallback: () => string): string {
