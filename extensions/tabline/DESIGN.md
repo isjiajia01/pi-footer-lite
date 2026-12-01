@@ -118,6 +118,7 @@ while waiting, pairing, connecting, reconnecting, or retrying (OKLab L−0.25, 1
 - Additional timers can coexist: focus fade (16ms ticks for 140ms, then it stops itself) and
   pulse (80ms, while a segment is `live`, potentially indefinitely). Both are in `animate.ts`
   and unref'd; shutdown clears them.
+- The renderer rewrites a whole row when any cell in it changes, and the top rule changes on every animation frame. Bytes per frame therefore matter more than CPU: the truecolor fade is cut into bands at most `FADE_BAND_DELTA` (0.025 OKLab) apart, which halves that row (1,992 → 1,026 bytes at width 140). Do not go back to one color per column. See PERFORMANCE.md, "Render pass".
 - Rule escapes are cached per (width, base color, bg, mode), up to 48 entries. Plain rules
   reuse the composed string via a WeakMap keyed by that cache entry (no additional strong retention).
 - Fitting footer lines skip the ANSI/grapheme truncation pass after a cached width check;

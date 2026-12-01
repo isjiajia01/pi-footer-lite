@@ -145,6 +145,40 @@ not every animated shimmer sample.
 
 Checked with `pmset -g assertions`: `sleep` adds only `PreventUserIdleSystemSleep` for the `caffeinate` child (display assertion stays 0); `display` adds `PreventUserIdleDisplaySleep`; release removes both. `kill -9` of the parent ended the child within 1 s. No timer is added.
 
+## Render pass (2026-12-01): the cost is bytes per frame, not CPU
+
+Question: what does an animation frame cost inside Pi itself, in a long session? One machine (Apple M1 Pro, macOS 27.3, Node 26); small samples, not a battery claim. Pi's default `tuiMode` is `fullscreen`, which is what the numbers below use unless noted.
+
+**1. Pi's render cost per frame** (`tests/render-bench.ts`: the real `TuiAltScreen` or `TuiMainScreen`, Pi's own chat viewport layout, a mock terminal, N turns of transcript; 140x45):
+
+| Transcript | fullscreen: animation tick, p50 | fullscreen: streaming + animation, p50 | regular: animation tick, p50 |
+|---|---|---|---|
+| 60 components | 0.11 ms | 0.29 ms | 0.18 ms |
+| 600 | 0.13 ms | 0.30 ms | 1.6 ms |
+| 3,000 | 0.19 ms | 0.41 ms | 7.9 ms |
+| 9,000 | 0.31 ms | 0.76 ms | 26 ms |
+
+Fullscreen barely grows with the transcript. `regular` mode re-renders the whole scrollback and grows linearly: at 9,000 components one frame is 26 ms, so 18 fps would take about half a core. Pi's own `Working` loader (80 ms, 12.5 fps) has the same problem there; Tabline's 55 ms frames are 1.4x as many. Not changed, because the default mode is not affected.
+
+**2. A/B in a real Pi process** (`pi -ne` against `pi -ne -e tabline`, fresh session, model runs `sleep 40`, middle 30 s, pty 140x45):
+
+| | stock | Tabline, before banding | Tabline, after banding |
+|---|---|---|---|
+| frames/s | 12.5-13.3 | 17.9 | 17.6-18.0 |
+| bytes written/s | 6.1-6.5 KB | **36 KB** | **18.3-18.8 KB** |
+| CPU (ps cputime) | 1.5-2.6% | 3.2-4.1% | 2.8-4.2% |
+| RSS | 149-153 MiB | 162 MiB | 159-174 MiB |
+
+CPU is not resolved by this method: stock alone moves between 1.5% and 2.6% from run to run. Treat the CPU rows as "about one point above stock".
+
+**3. Where the bytes came from.** The renderer diffs by row: any changed cell rewrites the whole row (`ESC[row;1HESC[2K` plus the row). Only the top rule changes each frame, and in truecolor it carried one color per column for the fade: 1,992 bytes, 93 escape sequences, 89 distinct colors at width 140 (256 colors: 473 bytes). 18 fps x 2 KB = 36 KB/s, which is the measured figure. Over a phone connection through Rex this is about 130 MB/hour against 22 MB/hour for stock.
+
+CPU profiles (`--cpu-prof`, one run each) showed the same: the write to the terminal (`writeUtf8String`) took 32 ms in stock Pi and 1,172 ms with Tabline, while Tabline's own JavaScript took about 234 ms. The process was busy 1.72 s (stock) and 3.55 s (Tabline) over the minute.
+
+**4. Change.** The fade is cut into bands no more than 0.025 apart in OKLab (about one just-noticeable step, on a one-row line): 18 bands on a dark background, 17 on a light one (`fadeBands`, `FADE_BAND_DELTA` in `color.ts`). The endpoints are unchanged, so the last column still lands exactly on the full fade. At width 140 the running top rule drops from 1,992 to 1,026 bytes and from 93 to 38 escape sequences (dark; light is 996 bytes). What is left is mostly the 420 bytes of `─` glyphs and the shimmer's per-character colors. All 94 changed motion snapshots and 86 truecolor snapshots differ only in color escapes; their visible text is identical, and the changed ones are about half the size. After the change: 18.3-18.8 KB/s measured; `writeUtf8String` 542 ms and 2.32 s busy in a single profile run (before: 1,172 ms and 3.55 s; stock: 32 ms and 1.72 s), so roughly two thirds of Tabline's extra busy time went away. `tests/rule-bytes.test.ts` guards the endpoints, the step size and a byte budget (<= 1,100 bytes and <= 45 escapes at width 140).
+
+**Not done.** Shimmer colors are not banded (about 240 bytes per frame; the shimmer's visibility mattered more). No run-length escape such as REP was used, because `visibleWidth` and several terminals do not understand it. The CPU difference to stock is within the run-to-run noise of this method.
+
 ## Validation and deployment
 
 - 26 Node tests pass: all five original dark goldens byte-identical, light/256 contrast,

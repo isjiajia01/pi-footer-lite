@@ -186,12 +186,27 @@ export const FADE_START = 0.45;
 export const FADE_END_MIX = 0.82;
 export const LEAD = 2;
 
-export function ruleColorAt(i: number, W: number, base: RGB, bg: RGB): RGB {
+/**
+ * Largest OKLab distance between neighbouring bands of the fade (about the just-noticeable
+ * difference, on a one-row line). The renderer rewrites a whole row whenever any cell in it
+ * changes, and the top rule changes on every animation frame, so each distinct color in the
+ * fade costs ~18 bytes per frame. Banding keeps the fade's look and shrinks that line.
+ */
+export const FADE_BAND_DELTA = 0.025;
+
+/** Number of bands the fade from `base` to the background is cut into. */
+export function fadeBands(base: RGB, bg: RGB): number {
+	const a = srgbToOklab(base), b = srgbToOklab(mixOklab(base, bg, FADE_END_MIX));
+	return Math.max(1, Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / FADE_BAND_DELTA));
+}
+
+export function ruleColorAt(i: number, W: number, base: RGB, bg: RGB, bands = fadeBands(base, bg)): RGB {
 	const t = W <= 1 ? 0 : i / (W - 1);
 	if (t <= FADE_START) return base;
 	const u = (t - FADE_START) / (1 - FADE_START);
 	const s = u * u * (3 - 2 * u);
-	return mixOklab(base, bg, s * FADE_END_MIX);
+	// The last column still lands exactly on FADE_END_MIX.
+	return mixOklab(base, bg, Math.round(s * bands) / bands * FADE_END_MIX);
 }
 
 const ruleCache = new Map<string, string[]>();
@@ -215,7 +230,10 @@ export function ruleSeqs(W: number, base: C, bg: RGB, mode: ColorMode): string[]
 			const t = W <= 1 ? 0 : i / (W - 1);
 			return t <= FADE_START ? segs[0] : t <= 0.75 ? segs[1] : segs[2];
 		});
-	} else out = Array.from({ length: W }, (_, i) => fgSeq({ rgb: ruleColorAt(i, W, base.rgb, bg), a16: 0 }, mode));
+	} else {
+		const bands = fadeBands(base.rgb, bg);
+		out = Array.from({ length: W }, (_, i) => fgSeq({ rgb: ruleColorAt(i, W, base.rgb, bg, bands), a16: 0 }, mode));
+	}
 	if (ruleCache.size >= 48) ruleCache.clear();
 	ruleCache.set(key, out);
 	lastRule = { W, base, bg, mode, seqs: out };
