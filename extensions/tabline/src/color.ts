@@ -291,8 +291,8 @@ const DARK_A16 = Object.fromEntries(Object.entries(TOKEN).map(([k, v]) => [k, v.
  * contrast on both dark (L≈0.19) and light (≈#FAF7F2) backgrounds; primary text follows the
  * terminal's own default foreground. Only the spinner colors adapt to the background.
  */
-const lightBrand = oklchToSrgb(0.38, 0.12, 45);
-const lightBrandHighlight = oklchToSrgb(0.50, 0.12, 50);
+const lightBrand = oklchToSrgb(0.36, 0.11, 45);
+const lightBrandHighlight = oklchToSrgb(0.54, 0.16, 35);
 let universal = false;
 export function applyUniversal(light = false): void {
 	if (universal && light === lightTheme) return;

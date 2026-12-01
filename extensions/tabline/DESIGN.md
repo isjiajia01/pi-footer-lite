@@ -111,7 +111,7 @@ while waiting, pairing, connecting, reconnecting, or retrying (OKLab L−0.25, 1
 - `spinner.ts` runs one shared interval while the agent is active or a blocking prompt is animating. It runs at 55 ms with motion and 120 ms without. A blocking prompt stops that interval after 30 seconds, or immediately with reduced motion. The editor keeps a static waiting label, and the interval resumes when the prompt closes during an active run.
   Each `turn_start` begins the request phase. The run continues until `agent_settled`, including automatic retries and queued continuations.
   A non-empty reasoning delta starts the thinking phase. Stream events and message completion move it through response and tool preparation. Active tool call IDs preserve the tool indicator across overlapping calls. A blocking extension prompt temporarily shows `waiting for you`.
-  Activities select a single-column animation from `cli-spinners`. A highlight crosses the status label every 2 s. Elapsed time and token text keep their regular color. Reduced motion uses a static icon and label.
+  Activities select a single-column animation from `cli-spinners`. A highlight crosses the status label every 1.5 s. Elapsed time and token text keep their regular color. Reduced motion uses a static icon and label.
   `setWorkingIndicator({frames: []})` stops Pi's `Working` loader timer. Pi still owns the retry, compaction, and branch summary indicators.
 - Additional timers can coexist: focus fade (16ms ticks for 140ms, then it stops itself) and
   pulse (80ms, while a segment is `live`, potentially indefinitely). Both are in `animate.ts`

@@ -39,7 +39,8 @@ export const ACTIVITY_ANIMATIONS = {
 	branchSummary: { frames: ["┤", "┘", "┴", "└", "├", "┌", "┬", "┐"], interval: 100, still: "┬" }, // pipe
 } satisfies Record<ActivityKind, { frames: string[]; interval: number; still: string }>;
 
-const SHIMMER_PERIOD = 2000;
+const SHIMMER_PERIOD = 1500;
+const SHIMMER_SIGMA = 2.5;
 const THINKING_DURATION_THRESHOLD = 3000;
 const THOUGHT_DURATION = 3500;
 export const PHASE_LABELS = {
@@ -253,14 +254,14 @@ function shimmerLabel(text: string, elapsed: number, p: Painter): string {
 		lastLabel = { text, width, glyphs };
 	}
 	const { width, glyphs } = lastLabel;
-	const sigma = 2.5;
-	const padding = 3 * sigma;
+	// Let the first visible frame catch the trailing edge of the highlight.
+	const padding = 1.5 * SHIMMER_SIGMA;
 	const x = (elapsed % SHIMMER_PERIOD) / SHIMMER_PERIOD * (width + 2 * padding) - padding;
 	const base = p.seq("brand");
 	let styled = "";
 	let previous = "";
 	for (const glyph of glyphs) {
-		const intensity = Math.exp(-0.5 * ((glyph.col - x) / sigma) ** 2);
+		const intensity = Math.exp(-0.5 * ((glyph.col - x) / SHIMMER_SIGMA) ** 2);
 		const color = intensity < 0.02 ? base : K.fgSeq({ rgb: K.mixLab(brandLab, highlightLab, intensity), a16: K.TOKEN.brand.a16 }, p.mode);
 		if (color !== previous) styled += color;
 		styled += glyph.text;

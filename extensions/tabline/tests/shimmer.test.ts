@@ -35,7 +35,7 @@ function minimumContrast(text: string, mode: K.ColorMode): number {
  }
  return min;
 }
-const times = Array.from({ length: 401 }, (_, i) => i * 5); // whole 2s shimmer cycle
+const times = Array.from({ length: 301 }, (_, i) => i * 5); // whole 1.5s shimmer cycle
 const unpaint = (text: string) => text.replace(/\x1b\[[\d;]+m/g, "");
 afterEach(() => K.applyTheme(K.BG));
 
@@ -194,20 +194,38 @@ test("activity icon families loop in one column and have distinct static glyphs"
  assert.equal(stills.size, Object.keys(ACTIVITY_ANIMATIONS).length);
 });
 
+test("the light shimmer is visible by the second tick and remains readable at its peak", () => {
+ K.applyUniversal(true);
+ const p = makePainter("truecolor");
+ const label = { kind: "tool-input", text: "preparing tool" } as const;
+ const base = K.srgbToOklab(K.TOKEN.brand.rgb)[0];
+ const lightness = (elapsed: number) => {
+  const text = activityHead(label, elapsed, p, true).labels[0].painted!;
+  return [...text.matchAll(/\x1b\[38;2;(\d+);(\d+);(\d+)m/g)].map(([, r, g, b]) => K.srgbToOklab([+r, +g, +b])[0]);
+ };
+ assert.ok(lightness(110)[0] - base >= 0.075);
+ let peak = 0;
+ for (const elapsed of times) {
+  peak = Math.max(peak, ...lightness(elapsed));
+  assert.ok(minimumContrast(activityHead(label, elapsed, p, true).labels[0].painted!, "truecolor") >= 4.5);
+ }
+ assert.ok(peak - base >= 0.17);
+});
+
 test("the shimmer moves left to right across the activity without changing label width", () => {
  const p = makePainter("truecolor");
  const text = "reading 👩🏽‍💻e\u0301.ts";
  const frame = (now: number, motion = true) => activityHead({ kind: "reading", text }, now, p, motion).labels[0].painted!;
  const base = p.seq("brand");
  assert.ok(frame(500).startsWith(base) === false);
- assert.ok(frame(1550).startsWith(base));
- assert.notEqual(frame(500), frame(1550));
- for (const painted of [frame(500), frame(1550)]) {
+ assert.ok(frame(1250).startsWith(base));
+ assert.notEqual(frame(500), frame(1250));
+ for (const painted of [frame(500), frame(1250)]) {
   assert.equal(unpaint(painted), text);
   assert.equal(visibleWidth(painted), visibleWidth(text));
   assert.ok(painted.includes("👩🏽‍💻e\u0301") || (painted.includes("👩🏽‍💻") && painted.includes("e\u0301")), "graphemes stay together");
  }
- assert.equal(frame(500, false), frame(1550, false));
+ assert.equal(frame(500, false), frame(1250, false));
 });
 
 test("spinner dark → light → dark restores every sampled dark frame exactly", () => {
