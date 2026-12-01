@@ -104,25 +104,38 @@ export function otherStatuses(claimed: ReadonlySet<string>): Segment {
 
 // ─── line 2 left: route ──────────────────────────────────────────
 
-/** `claude/claude-sonnet-5-5` → `Sonnet 5.5`; `group/x` / virtual `router/x` verbatim plus `→ Actual` when another model answered. */
+/** What the user sees for the virtual router; `Std` clashed with Magpie's own `group/std`. */
+const ROUTER_NAME = "Triage";
+/** The tier groups our router picks from, named for what they are rather than for the Magpie group. */
+const TIER_NAMES: Record<string, string> = { "group/std": "Cheap", "group/strong": "Strong", "group/model-claude-sonnet": "Rescue" };
+
+/**
+ * Virtual router: `Triage → <tier> → <model that answered>`. The tier comes from the assistant message's
+ * `model` (a virtual model's messages name the physical group it routed to); the answering member comes from
+ * the gateway probe and is the only piece in primary color. Repeats collapse (`Opus 5.5 → Opus 5.5`).
+ */
+function routerLabel(f: FooterInput, id: string | undefined, p: Painter): string {
+    const tierId = f.lastMsg?.model?.replace(/^magpie\//, "");
+    const tier = tierId && tierId !== id && tierId !== `router/${id}` ? TIER_NAMES[tierId] ?? routeName(tierId) : undefined;
+    const served = f.routedModel ? routeName(f.routedModel) : undefined;
+    const names = [ROUTER_NAME, tier, served].filter((n): n is string => Boolean(n));
+    const chain = names.filter((n, i) => i === 0 || n.toLowerCase() !== names[i - 1].toLowerCase());
+    const arrow = p.tone("label", " → ");
+    return chain.map((n, i) => p.tone(i > 0 && i === chain.length - 1 ? "primary" : "secondary", n)).join(arrow);
+}
+
+/** `claude/claude-sonnet-5-5` → `Sonnet 5.5`; `group/x` verbatim plus `→ Actual` when another model answered; a virtual router shows its whole chain. */
 export function modelLabel(f: FooterInput, p: Painter): string {
-	const id = f.modelId;
-	const group = id?.startsWith("group/");
-	// Pi hands extensions the virtual model's own id (`std`), not the `router/std` catalog name.
-	const virtual = f.modelProvider === "router" || Boolean(id?.startsWith("router/"));
-	const name = group ? id!.slice(6) : virtual ? routeName(id!) : id ? prettyModel(id) : "no-model";
-	let s = p.tone("secondary", name);
-	// A virtual model's assistant message names its tier (`group/model-gpt-terra`), but on the cheap
-	// tier it only names the umbrella (`group/std`), which says nothing: then the probe's served member
-	// is the answer. Physical selections keep the responseModel / probe path.
-	const tier = f.lastMsg?.model && f.lastMsg.model !== id && f.lastMsg.model !== `group/${id}` ? f.lastMsg.model : undefined;
-	const actual = virtual
-		? tier ?? f.routedModel
-		: f.lastMsg?.responseModel && f.lastMsg.model === id ? f.lastMsg.responseModel : f.routedModel;
-	const routed = actual && actual !== id ? routeName(actual) : undefined;
-	// `router/std → Std` says nothing twice, so the arrow only appears when the tiers differ.
-	if ((group || virtual) && routed && routed.toLowerCase() !== name.toLowerCase()) s += p.tone("label", ` → ${routed}`);
-	return s;
+    const id = f.modelId;
+    // Pi hands extensions the virtual model's own id (`std`), not the `router/std` catalog name.
+    if (f.modelProvider === "router" || id?.startsWith("router/")) return routerLabel(f, id, p);
+    const group = id?.startsWith("group/");
+    const name = group ? id!.slice(6) : id ? prettyModel(id) : "no-model";
+    let s = p.tone("secondary", name);
+    const actual = f.lastMsg?.responseModel && f.lastMsg.model === id ? f.lastMsg.responseModel : f.routedModel;
+    const routed = actual && actual !== id ? routeName(actual) : undefined;
+    if (group && routed && routed.toLowerCase() !== name.toLowerCase()) s += p.tone("label", ` → ${routed}`);
+    return s;
 }
 
 /** Vendor names prettyModel title-cases wrong; the gateway's `served` is a bare id, so fix them here. */
@@ -154,9 +167,21 @@ export function routeName(id: string): string {
  * Model + thinking level as ONE piece: they drop together (after out and cache), exactly
  * like the pre-redesign footer. Splitting them is a look change; see DESIGN.md §Layout.
  */
+/** `high`, or `low → high` when the gateway ran another effort than Pi asked for (e.g. DeepSeek Flash has no `low`). */
+export function effortLabel(f: FooterInput, p: Painter): string | undefined {
+	const asked = f.thinkingLevel;
+	const used = f.routedEffort;
+	if (!asked) return used ? p.tone("primary", used) : undefined;
+	if (!used || used.toLowerCase() === asked.toLowerCase()) return p.tone("secondary", asked);
+	return p.tone("secondary", asked) + p.tone("label", " → ") + p.tone("primary", used);
+}
+
 export const route: Segment = {
 	id: "route", line: 2, side: "left", order: 0, prio: 30,
-	render: (f, p) => modelLabel(f, p) + (f.thinkingLevel ? p.sep + p.tone("secondary", f.thinkingLevel) : ""),
+	render(f, p) {
+		const effort = effortLabel(f, p);
+		return modelLabel(f, p) + (effort ? p.sep + effort : "");
+	},
 };
 
 // ─── line 2 right: metrics ───────────────────────────────────────

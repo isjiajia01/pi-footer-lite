@@ -166,11 +166,12 @@ export function probeMagpieRoute(ctx: any, opts: ProbeOptions = {}): Promise<voi
 		pending = undefined;
 		if (next && S.enabled) probeMagpieRoute(next.ctx, { ...opts, force: next.force });
 	};
-	const apply = (served: string | undefined) => {
-		if (!served || !S.enabled) return;
+	const apply = (answer: { served: string; effort?: string } | undefined) => {
+		if (!answer || !S.enabled) return;
 		probedMsg = msg;
-		if (S.routedModel?.req !== req || S.routedModel?.msg !== msg || S.routedModel?.model !== served) {
-			S.routedModel = { req, msg, model: served };
+		const { served, effort } = answer;
+		if (S.routedModel?.req !== req || S.routedModel?.msg !== msg || S.routedModel?.model !== served || S.routedModel?.effort !== effort) {
+			S.routedModel = { req, msg, model: served, effort };
 			redraw();
 		}
 	};
@@ -184,14 +185,16 @@ export function probeMagpieRoute(ctx: any, opts: ProbeOptions = {}): Promise<voi
 	});
 	// The gateway answers far cheaper than an SSH round trip; the log stays as the fallback.
 	return routeOverHttp(ctx, sessionId, opts.fetchImpl)
-		.then(result => {
+		.then((result): { served: string; effort?: string } | undefined => {
 			if (result.state !== "loaded") return undefined;
-			const { served, model } = result.route;
-			return served ?? model?.slice(model.lastIndexOf("/") + 1);
+			const { served, model, effort } = result.route;
+			const name = served ?? model?.slice(model.lastIndexOf("/") + 1);
+			return name ? { served: name, effort } : undefined;
 		})
 		.catch(() => undefined)
-		.then((served) => served ?? overSsh().catch(() => undefined))
-		.then((served) => apply(served))
+		// The usage log has no reliable effort for a virtual tier, so the fallback names the model only.
+		.then((answer) => answer ?? overSsh().then((served) => served ? { served } : undefined).catch(() => undefined))
+		.then((answer) => apply(answer))
 		.catch(() => {})
 		.finally(finish);
 }

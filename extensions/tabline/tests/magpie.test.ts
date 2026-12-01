@@ -198,6 +198,7 @@ test("the gateway's own route record answers instead of an SSH round trip", asyn
 		assert.equal(calls[0].url, "https://gateway.test/v1/magpie/route?session=01a21e8c-efa5-7383-8e66-9ab7e76e459d");
 		assert.equal(calls[0].auth, "Bearer sk-test");
 		assert.equal(S.routedModel?.model, "gpt-6.2-sol");
+		assert.equal(S.routedModel?.effort, "low", "the route record's effort travels with the served model");
 	} finally {
 		stopMagpieProbe();
 		S.enabled = prevEnabled;

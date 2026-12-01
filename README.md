@@ -8,7 +8,7 @@ This repo previously held `footer-lite` and now includes the former `claude-shim
 ▏ input
 ──────────────────────────────────────────────────────────   bottom rule
 10.14_Slip ●  main                          1 peer · ● relay
-std · low         ctx 9.1% · ch 98.8% · out 13k · 212 tok/s
+Triage → Strong → Opus 5.5 · high   ctx 9.1% · ch 98.8% · out 13k · 212 tok/s
 ```
 
 ## Color rules

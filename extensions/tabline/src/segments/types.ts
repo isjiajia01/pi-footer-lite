@@ -30,6 +30,8 @@ export interface FooterInput {
 	lastMsg: Msg | undefined;
 	/** Fallback routed model name when `lastMsg.responseModel` is absent (e.g. from Magpie usage.jsonl). */
 	routedModel?: string;
+	/** Effort the gateway actually used for the last answer (route record); may differ from `thinkingLevel`. */
+	routedEffort?: string;
 	tokPerSec: number | undefined;
 	running: boolean;
 	tabColor: K.C;

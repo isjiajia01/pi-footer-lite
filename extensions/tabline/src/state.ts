@@ -37,7 +37,7 @@ export const S = {
 	stats: { outTotal: 0, lastMsg: undefined, tokPerSec: undefined, dirty: true } as Stats,
 	/** Actual served model resolved for the active group, and the message it describes. */
 	/** `msg` is a stable {@link msgKey}, not an object: a rescan replaces the message object. */
-	routedModel: undefined as { req: string; msg: string | undefined; model: string } | undefined,
+	routedModel: undefined as { req: string; msg: string | undefined; model: string; effort?: string } | undefined,
 	/** Pi coalesces blocking prompts into one waiting span, timed with performance.now(). */
 	waitingForUserSince: undefined as number | undefined,
 	/** Wall-clock start of the current streamed message (for tok/s). */

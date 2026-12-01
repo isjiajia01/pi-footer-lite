@@ -68,6 +68,9 @@ function collect(ctx: any, data: any, width: number, contextPercent: number | un
 		routedModel: S.routedModel && S.routedModel.req === ctx.model?.id && S.routedModel.msg === msgKey(S.stats.lastMsg)
 			? S.routedModel.model
 			: undefined,
+		routedEffort: S.routedModel && S.routedModel.req === ctx.model?.id && S.routedModel.msg === msgKey(S.stats.lastMsg)
+			? S.routedModel.effort
+			: undefined,
 		tokPerSec: S.stats.tokPerSec,
 		running: S.run.active,
 		tabColor: tabColor(),
