@@ -237,7 +237,7 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 	assert.deepEqual(errors, []);
 	const oldDir = process.env.PI_CODING_AGENT_DIR;
 	process.env.PI_CODING_AGENT_DIR = agentDir;
-	const model = { provider: "test", id: "flash" };
+	const model = { provider: "test", id: "flash", api: "openai-completions" };
 	const tui = { children: [] as any[], terminal: { rows: 40, columns: 80 }, requestRender() {} };
 	const id = (text: string) => text;
 	const theme = { borderColor: id, selectList: { selectedPrefix: id, selectedText: id, description: id, scrollInfo: id, noMatch: id } };
@@ -248,17 +248,29 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 	let requests = 0;
 	let status: string | undefined;
 	let sent: unknown;
+	let samplingParams: unknown;
 	let signal: AbortSignal | undefined;
 	let configuredModel: unknown;
 	let resolve: (value: unknown) => void = () => {};
 	const ctx = {
 		mode: "tui", cwd: agentDir, isProjectTrusted: () => false,
-		sessionManager: { getSessionId: () => "test-session", getEntries: () => [] },
+		sessionManager: {
+			getSessionId: () => "test-session", getEntries: () => [],
+			getBranch: () => [
+				{ type: "message", message: { role: "user", content: "Weiter mit Punkt 2" } },
+				{ type: "message", message: { role: "assistant", content: [{ type: "text", text: "Antwort" }] } },
+				{ type: "custom", customType: "x" },
+				{ type: "message", message: { role: "user", content: [{ type: "text", text: "能把这个逻辑链弄得清楚点吗" }, { type: "image", data: "…" }] } },
+				{ type: "message", message: { role: "user", content: `你看看${"长".repeat(400)}` } },
+				{ type: "message", message: { role: "user", content: "   " } },
+			],
+		},
 		scopedModels: [{ model }],
 		modelRegistry: { streamSimple(requested: unknown, body: any, options: any) {
 			requests++;
 			configuredModel = requested;
 			sent = JSON.parse(body.messages[0].content[0].text);
+			samplingParams = options.samplingParams;
 			signal = options.signal;
 			return { result: () => new Promise(resolveResult => { resolve = resolveResult; }) };
 		} },
@@ -293,7 +305,11 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		await emit("session_start");
 		await settle();
 		assert.equal(configuredModel, model);
-		assert.deepEqual(sent, { assistantReply: `${"x".repeat(7_995)}\u200B@file` });
+		assert.equal(samplingParams, undefined);
+		assert.deepEqual(sent, {
+			userMessages: ["Weiter mit Punkt 2", "能把这个逻辑链弄得清楚点吗", `你看看${"长".repeat(297)}`],
+			assistantReply: `${"x".repeat(7_995)}\u200B@file`,
+		});
 		assert.equal(status, "generating suggestion…");
 		const embedded = factory(tui, theme, keys);
 		embedded.focused = true;
@@ -347,6 +363,16 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		ctx.scopedModels.length = 0;
 		await settle();
 		assert.equal(requests, beforeAbortedRun);
+
+		await emit("session_shutdown");
+		const flash = { provider: "magpie", id: "auto/deepseek-v4.1-flash", api: "openai-completions" };
+		ctx.scopedModels = [{ model: flash }];
+		fs.writeFileSync(path.join(agentDir, "supi", "config.json"), '{"promptSuggestions":{"model":"magpie/auto/deepseek-v4.1-flash"}}');
+		await emit("session_start");
+		await settle();
+		assert.equal(configuredModel, flash);
+		assert.deepEqual(samplingParams, { thinking: { type: "disabled" } });
+		await deliver("NO_SUGGESTION");
 	} finally {
 		await emit("session_shutdown");
 		if (oldDir === undefined) delete process.env.PI_CODING_AGENT_DIR; else process.env.PI_CODING_AGENT_DIR = oldDir;

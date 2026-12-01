@@ -26,11 +26,11 @@ Tabline uses one timer during an agent run (~18 fps with motion, one tick per 12
 
 ## Prompt suggestions
 
-With a suggestion model configured, Tabline can show a dim next-prompt preview in its empty editor after a successful reply. The draft names a concrete next step in the reply’s language. The model is prompted to leave the editor blank when the task is complete or the next step requires a choice or authorization. Press Tab or Right Arrow to insert the draft for editing, or Esc to dismiss it. Typing cancels a pending request and hides any visible draft.
+With a suggestion model configured, Tabline can show a dim next-prompt preview in its empty editor after a successful reply. The draft names a concrete next step in the language you write in, judged from your latest four messages rather than from the assistant's reply. The model is prompted to leave the editor blank when the task is complete or the next step requires a choice or authorization. Press Tab or Right Arrow to insert the draft for editing, or Esc to dismiss it. Typing cancels a pending request and hides any visible draft.
 
 Set `promptSuggestions.model` to `provider/model-id` in `~/.pi/agent/supi/config.json`. A trusted project's `.pi/supi/config.json` can override it. The model must be in Pi's scoped model list. Set it to `disabled` to turn suggestions off. Reload Pi after editing the config. Existing SuPi prompt-suggestion settings carry over when you remove its standalone extension.
 
-Tabline sends up to the final 8,000 characters of the assistant's text to the configured model through Pi's model registry. The suggestion request runs in the background. The footer shows `generating suggestion…` while that request is pending.
+Tabline sends your latest four text messages (300 characters each) and up to the final 8,000 characters of the assistant's text to the configured model through Pi's model registry. The suggestion request runs in the background. The footer shows `generating suggestion…` while that request is pending.
 
 ## Structure and performance
 See `extensions/tabline/DESIGN.md` (modules, segment model, how to add a status segment). The default universal palette adapts the spinner and rule fade to the reported terminal background. Use `TABLINE_THEME=auto|light|dark` to select a full appearance palette. See `extensions/tabline/PERFORMANCE.md` for benchmarks. Tests: `npm test` (needs pi packages resolvable).
