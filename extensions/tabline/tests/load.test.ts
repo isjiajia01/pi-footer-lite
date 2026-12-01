@@ -15,6 +15,7 @@ const entry = path.join(here, "..", "index.ts");
 const regTmp = fs.mkdtempSync(path.join(fs.realpathSync("/tmp"), "tabline-load-"));
 process.env.TMPDIR = regTmp;
 process.env.TABLINE_AUTOTUNE = "0"; // the biweekly /tune check must not read the real corpus
+process.env.TABLINE_CAFFEINATE = "off"; // tests must not start a real caffeinate
 after(() => fs.rmSync(regTmp, { recursive: true, force: true }));
 
 test("pi's loader loads index.ts and registers /tabline + lifecycle handlers", async () => {

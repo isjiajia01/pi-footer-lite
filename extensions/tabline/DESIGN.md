@@ -28,6 +28,7 @@ the unit tests cover.
 | stateful | `src/footer.ts` | `footerFactory(ctx)`: collect a `FooterInput` → `renderLines` (pure) → pulse on/off. |
 | stateful | `src/editor.ts` | `TabEditor` (our CustomEditor) or in-place decoration of another extension's editor. `renderTop` / `renderBottom`. |
 | stateful | `src/spinner.ts` | Run lifecycle (`startRun` / `stopRun`, the one run timer), stream-event mapping, `spinnerHead` (pure given `now`), `doneMessage`. |
+| stateful | `src/caffeinate.ts` | Keep-awake: one `caffeinate -i -w <pid>` child per run (`acquire` / `release` / `setMode`). No timers. |
 | stateful | `src/timeline.ts` | In-memory spans for the current or most recent run. Tool spans can overlap. |
 | UI | `src/inspect.ts` | Scrollable `/tabline inspect` overlay and on-demand Magpie route lookup. |
 | stateful | `src/animate.ts` | Short-lived timers: 140ms focus fade and an 80ms pulse tick. `pulseColor`. |
@@ -113,6 +114,7 @@ while waiting, pairing, connecting, reconnecting, or retrying (OKLab L−0.25, 1
   A non-empty reasoning delta starts the thinking phase. Stream events and message completion move it through response and tool preparation. Active tool call IDs preserve the tool indicator across overlapping calls. A blocking extension prompt temporarily shows `waiting for you`.
   Activities select a single-column animation from `cli-spinners`. A highlight crosses the status label every 1.5 s. Elapsed time and token text keep their regular color. Reduced motion uses a static icon and label.
   `setWorkingIndicator({frames: []})` stops Pi's `Working` loader timer. Pi still owns the retry, compaction, and branch summary indicators.
+- `caffeinate.ts` adds no timer. It spawns one child on `agent_start` / `turn_start` (idempotent) and kills it on `agent_settled` / `session_shutdown`. `-w <pid>` ends the child when Pi dies, so even SIGKILL leaves no assertion. Only TUI sessions hold it, so subagent children do not stack their own. It stays independent of `/tabline off`.
 - Additional timers can coexist: focus fade (16ms ticks for 140ms, then it stops itself) and
   pulse (80ms, while a segment is `live`, potentially indefinitely). Both are in `animate.ts`
   and unref'd; shutdown clears them.

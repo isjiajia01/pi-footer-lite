@@ -32,6 +32,14 @@ Set `promptSuggestions.model` to `provider/model-id` in `~/.pi/agent/supi/config
 
 Tabline sends your latest four text messages (300 characters each) and up to the final 8,000 characters of the assistant's text to the configured model through Pi's model registry. The suggestion request runs in the background. The footer shows `generating suggestion…` while that request is pending.
 
+## Keep awake
+
+While an agent run is active, Tabline stops macOS from sleeping, so a Mac with its screen off stays reachable (Rex, a phone). It replaces the standalone `pi-caffeinate` package: do not install both.
+
+`/caffeinate sleep` (default) holds `caffeinate -i`: the system stays awake and the display may turn off. `/caffeinate display` also keeps the display on. `/caffeinate off` turns it off, `/caffeinate status` shows what is held. The choice lasts for the session; set `TABLINE_CAFFEINATE=sleep|display|off` to change the default.
+
+The hold starts with the run and ends when it settles, including retries and queued continuations. A prompt that waits for you is still part of the run. It does not cover a closed lid, or work you start in another terminal. `caffeinate -w` ties it to Pi's pid, so a crash or `kill -9` cannot leave it behind. No timers and no polling: one process per run, about 5 ms to start.
+
 ## Structure and performance
 See `extensions/tabline/DESIGN.md` (modules, segment model, how to add a status segment). The default universal palette adapts the spinner and rule fade to the reported terminal background. Use `TABLINE_THEME=auto|light|dark` to select a full appearance palette. See `extensions/tabline/PERFORMANCE.md` for benchmarks. Tests: `npm test` (needs pi packages resolvable).
 

@@ -131,6 +131,20 @@ byte-identical requirement. It deserves a separate light-shimmer regression/fix,
 visual change under a performance claim. Existing contrast tests cover footer/status text,
 not every animated shimmer sample.
 
+## Keep-awake pass (2026-12-01)
+
+`src/caffeinate.ts` folds the standalone `pi-caffeinate` into Tabline. Measured on one machine (Apple M1 Pro, macOS 27.3, Node 26), real `caffeinate`, 100 acquire/release cycles; a small sample, not a battery claim.
+
+| Cost | Result |
+|---|---|
+| `acquire()` (the spawn, once per run) | p50 5.4 ms, p95 15.9 ms, max 20.9 ms; p50 stays about 5 ms at 81, 231 and 682 MiB RSS |
+| `release()` | p50 22 µs, p95 41 µs |
+| `acquire()` while already held (every `turn_start`) | 11.8 ns |
+| Module load (after `node:child_process`) | 26 ms in a bare script; `child_process` is already loaded by `magpie.ts` |
+| Active handles after release | none (`process.getActiveResourcesInfo()` is empty before and after) |
+
+Checked with `pmset -g assertions`: `sleep` adds only `PreventUserIdleSystemSleep` for the `caffeinate` child (display assertion stays 0); `display` adds `PreventUserIdleDisplaySleep`; release removes both. `kill -9` of the parent ended the child within 1 s. No timer is added.
+
 ## Validation and deployment
 
 - 26 Node tests pass: all five original dark goldens byte-identical, light/256 contrast,

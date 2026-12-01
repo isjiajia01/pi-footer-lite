@@ -16,6 +16,7 @@
 
 import type { AgentEndEvent, ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { pulse } from "./src/animate.ts";
+import { createCaffeinate, describeCaffeinate, parseMode } from "./src/caffeinate.ts";
 import { attachBorders, detachBorders, TabEditor } from "./src/editor.ts";
 import { footerFactory } from "./src/footer.ts";
 import { probeMagpieRoute, stopMagpieProbe } from "./src/magpie.ts";
@@ -35,6 +36,7 @@ export default function tabline(pi: ExtensionAPI) {
 	let lastReply: Extract<AgentEndEvent["messages"][number], { role: "assistant" }> | undefined;
 	let activeSideRuns = 0;
 	const suggestions = createPromptSuggestions();
+	const caffeinate = createCaffeinate();
 	const clearSuggestion = () => {
 		lastReply = undefined;
 		suggestions.cancel();
@@ -113,6 +115,7 @@ export default function tabline(pi: ExtensionAPI) {
 		}
 	});
 	pi.on("session_shutdown", (_e, ctx: any) => {
+		caffeinate.release();
 		timeline.reset();
 		setWaitingForUser(false);
 		stopRun();
@@ -142,12 +145,14 @@ export default function tabline(pi: ExtensionAPI) {
 	};
 	let stopReason: string | undefined;
 	pi.on("agent_start", (event, ctx) => {
+		if (ctx.mode === "tui") caffeinate.acquire();
 		clearSuggestion();
 		stopReason = undefined;
 		if (ctx.mode === "tui" && S.enabled) timeline.start();
 		beginRun(event, ctx);
 	});
 	pi.on("turn_start", (event, ctx) => {
+		if (ctx.mode === "tui") caffeinate.acquire();
 		if (ctx.mode === "tui" && S.enabled) timeline.start();
 		timeline.turn();
 		beginRun(event, ctx);
@@ -210,6 +215,7 @@ export default function tabline(pi: ExtensionAPI) {
 		if (outcome === "error") stopReason = "error";
 	});
 	pi.on("agent_settled", (event, ctx) => {
+		caffeinate.release();
 		timeline.settle(event.aborted ? "aborted" : stopReason === "error" ? "error" : "completed");
 		if (S.run.active) {
 			const elapsed = Date.now() - S.run.start;
@@ -234,6 +240,24 @@ export default function tabline(pi: ExtensionAPI) {
 			tuning = true;
 			try { await (await import("./src/tune.ts")).runTune(args, ctx); }
 			finally { tuning = false; }
+		},
+	});
+
+	// ─── /caffeinate ─────────────────────────────────────────────────
+	pi.registerCommand("caffeinate", {
+		description: "Keep the Mac awake while Pi works: sleep | display | off | status",
+		getArgumentCompletions(prefix) {
+			const items = ["sleep", "display", "off", "status"].filter(value => value.startsWith(prefix)).map(value => ({ value, label: value }));
+			return items.length ? items : null;
+		},
+		handler: async (args, ctx) => {
+			const a = (args ?? "").trim().toLowerCase();
+			if (a && a !== "status") {
+				const next = a === "stop" ? "off" : parseMode(a);
+				if (!next) { ctx.ui.notify("usage: /caffeinate sleep | display | off | status", "warning"); return; }
+				caffeinate.setMode(next);
+			}
+			ctx.ui.notify(describeCaffeinate(caffeinate.status()), "info");
 		},
 	});
 

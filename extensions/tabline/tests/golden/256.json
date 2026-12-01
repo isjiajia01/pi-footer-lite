@@ -3,6 +3,7 @@
   "step": "commands",
   "value": [
    "tune",
+   "caffeinate",
    "tabline"
   ]
  },
