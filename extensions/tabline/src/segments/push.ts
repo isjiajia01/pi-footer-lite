@@ -14,7 +14,7 @@
  */
 
 import type { Painter } from "../paint.ts";
-import { dot } from "./builtin.ts";
+import { dot, ICON } from "./builtin.ts";
 import type { FooterInput, Segment, Source } from "./types.ts";
 
 export const PUSH_KEY = "remote-pi:push";
@@ -43,12 +43,13 @@ export const pushStatusSource = statusKeySource(PUSH_KEY, parsePushStatus);
 
 export function renderPush(s: PushStatus | undefined, f: FooterInput, p: Painter): string | undefined {
 	if (!s) return undefined;
-	const label = p.tone("secondary", "push");
+	const word = f.nerd ? ICON.push : "push";
+	const label = p.tone("secondary", word);
 	switch (s.state) {
 		case "registered": return dot("ok", f, p) + " " + label;
 		case "not-registered": return p.tone("warn", "●") + " " + label; // persistent state: no pulse
 		case "error": return dot("error", f, p) + " " + label;
-		case "disabled": return dot("off", f, p) + " " + p.tone("label", "push");
+		case "disabled": return dot("off", f, p) + " " + p.tone("label", word);
 		default: return p.tone("secondary", s.raw);
 	}
 }

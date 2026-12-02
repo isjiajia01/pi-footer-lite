@@ -14,7 +14,27 @@ import type { Painter, Tone } from "../paint.ts";
 import { cacheHit } from "../stats.ts";
 import { PINNED, type FooterInput, type Segment } from "./types.ts";
 
-const metric = (p: Painter, label: string, value: string, tone: Tone = "primary") => p.tone("label", label + " ") + p.tone(tone, value);
+/**
+ * One nerd-font glyph per segment, so line 2 reads ` 9.1% ·  98.4% · ↓ 1.3k ·  212/s`
+ * instead of `ctx 9.1% · ch 98.4% · out 1.3k · 212 tok/s`. Every glyph is 1 cell in a
+ * monospace nerd font (verified against OpenMono Nerd). Without icons the words stay.
+ */
+export const ICON = {
+	branch: "\ue0a0",
+	push: "\uf0ee",
+	relay: "\uf0ec",
+	peers: "\uf10b",
+	ctx: "\uf2db",
+	cache: "\uf1c0",
+	out: "\u2193",
+	speed: "\uf0e7",
+} as const;
+
+/** The glyph, or the word when the terminal has no icon font (`f.nerd` false). */
+const ico = (f: FooterInput, glyph: keyof typeof ICON, word: string) => (f.nerd ? ICON[glyph] : word);
+
+const metric = (f: FooterInput, p: Painter, glyph: keyof typeof ICON, word: string, value: string, tone: Tone = "primary") =>
+	p.tone("label", ico(f, glyph, word) + " ") + p.tone(tone, value);
 
 // ─── line 1 left ─────────────────────────────────────────────────
 
@@ -29,7 +49,7 @@ export const project: Segment = {
 
 export const branch: Segment = {
 	id: "branch", line: 1, side: "left", order: 10, prio: PINNED, join: "space",
-	render: (f, p) => (f.branch ? p.tone("label", (f.nerd ? "\ue0a0 " : "") + f.branch) : undefined),
+	render: (f, p) => (f.branch ? p.tone("label", (f.nerd ? ICON.branch + " " : "") + f.branch) : undefined),
 };
 
 // ─── line 1 right: remote-pi (Perch) statuses ────────────────────
@@ -59,7 +79,7 @@ export const relay: Segment = {
 	id: "relay", line: 1, side: "right", order: 40, prio: 40, claims: [RELAY_KEY],
 	render(f, p) {
 		const t = f.statuses.get(RELAY_KEY);
-		return t ? dot(relayState(t), f, p) + " " + p.tone("secondary", "relay") : undefined;
+		return t ? dot(relayState(t), f, p) + " " + p.tone("secondary", ico(f, "relay", "relay")) : undefined;
 	},
 	live: (f) => {
 		const t = f.statuses.get(RELAY_KEY);
@@ -77,7 +97,8 @@ export const peers: Segment = {
 		if (!m) return p.tone("secondary", t);
 		const n = Number(m[2]);
 		if (n === 0) return undefined;
-		return p.tone("secondary", `${n} peer${n > 1 ? "s" : ""}${m[1] === "local" ? "" : ` ${m[1]}`}`);
+		const host = m[1] === "local" ? "" : ` ${m[1]}`;
+		return p.tone("secondary", f.nerd ? `${ICON.peers} ${n}${host}` : `${n} peer${n > 1 ? "s" : ""}${host}`);
 	},
 };
 
@@ -192,7 +213,7 @@ export const ctx: Segment = {
 	render(f, p) {
 		const pct = f.contextPercent;
 		const tone: Tone = pct == null ? "primary" : pct >= 85 ? "error" : pct >= 60 ? "warn" : "primary";
-		return metric(p, "ctx", pct == null ? "?" : `${pct.toFixed(1)}%`, tone);
+		return metric(f, p, "ctx", "ctx", pct == null ? "?" : `${pct.toFixed(1)}%`, tone);
 	},
 };
 
@@ -201,17 +222,22 @@ export const cache: Segment = {
 	id: "cache", line: 2, side: "right", order: 10, prio: 20,
 	render(f, p) {
 		const ch = cacheHit(f.lastMsg);
-		return ch === undefined ? undefined : metric(p, "ch", `${ch.toFixed(1)}%`, ch < 20 ? "error" : ch < 50 ? "warn" : "primary");
+		return ch === undefined ? undefined : metric(f, p, "cache", "ch", `${ch.toFixed(1)}%`, ch < 20 ? "error" : ch < 50 ? "warn" : "primary");
 	},
 };
 
 export const out: Segment = {
 	id: "out", line: 2, side: "right", order: 20, prio: 10,
-	render: (f, p) => (f.outTotal > 0 ? metric(p, "out", kfmt(f.outTotal)) : undefined),
+	render: (f, p) => (f.outTotal > 0 ? metric(f, p, "out", "out", kfmt(f.outTotal)) : undefined),
 };
 
 /** Last message speed; brand coral while the agent runs. */
 export const speed: Segment = {
 	id: "speed", line: 2, side: "right", order: 30, prio: PINNED,
-	render: (f, p) => (f.tokPerSec === undefined ? undefined : p.tone(f.running ? "brand" : "primary", fmtRate(f.tokPerSec)) + p.tone("label", " tok/s")),
+	render: (f, p) =>
+		f.tokPerSec === undefined
+			? undefined
+			: (f.nerd ? p.tone("label", ICON.speed + " ") : "")
+				+ p.tone(f.running ? "brand" : "primary", fmtRate(f.tokPerSec))
+				+ p.tone("label", f.nerd ? "/s" : " tok/s"),
 };

@@ -19,63 +19,63 @@
   "step": "idle footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "Sonnet 5.5 · low                                                                          ctx 9.1% · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low                                                                                9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "idle footer w=80",
   "value": [
    "10.14_Slip ●  main                                                             ",
-   "Sonnet 5.5 · low                                  ctx 9.1% · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low                                        9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "idle footer w=64",
   "value": [
    "10.14_Slip ●  main                                             ",
-   "Sonnet 5.5 · low                  ctx 9.1% · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low                        9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "idle footer w=56",
   "value": [
    "10.14_Slip ●  main                                     ",
-   "Sonnet 5.5 · low          ctx 9.1% · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low                9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "idle footer w=48",
   "value": [
    "10.14_Slip ●  main                             ",
-   "Sonnet 5.5 · low  ctx 9.1% · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low        9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "idle footer w=40",
   "value": [
    "10.14_Slip ●  main                     ",
-   "Sonnet 5.5 · low     ctx 9.1% · ch 98.4%"
+   "Sonnet 5.5 · low         9.1% ·  98.4%"
   ]
  },
  {
   "step": "idle footer w=30",
   "value": [
    "10.14_Slip ●  main           ",
-   "Sonnet 5.5 · low      ctx 9.1%"
+   "Sonnet 5.5 · low         9.1%"
   ]
  },
  {
   "step": "idle footer w=20",
   "value": [
    "10.14_Slip ●  main",
-   "            ctx 9.1%"
+   "               9.1%"
   ]
  },
  {
   "step": "idle footer w=10",
   "value": [
    "10.14_S\u001b[0m...\u001b[0m",
-   "  ctx 9.1%"
+   "     9.1%"
   ]
  },
  {
@@ -194,70 +194,70 @@
   "step": "bg footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "Sonnet 5.5 · low                                                                          ctx 9.1% · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low                                                                                9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "statuses footer w=120",
   "value": [
-   "10.14_Slip ●  main                                                                iPhone · 2 peers · build ok · ● relay",
-   "Sonnet 5.5 · low                                                                          ctx 9.1% · ch 98.4% · out 1.3k"
+   "10.14_Slip ●  main                                                                        iPhone ·  2 · build ok · ● ",
+   "Sonnet 5.5 · low                                                                                9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "statuses footer w=80",
   "value": [
-   "10.14_Slip ●  main                        iPhone · 2 peers · build ok · ● relay",
-   "Sonnet 5.5 · low                                  ctx 9.1% · ch 98.4% · out 1.3k"
+   "10.14_Slip ●  main                                iPhone ·  2 · build ok · ● ",
+   "Sonnet 5.5 · low                                        9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "statuses footer w=64",
   "value": [
-   "10.14_Slip ●  main        iPhone · 2 peers · build ok · ● relay",
-   "Sonnet 5.5 · low                  ctx 9.1% · ch 98.4% · out 1.3k"
+   "10.14_Slip ●  main                iPhone ·  2 · build ok · ● ",
+   "Sonnet 5.5 · low                        9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "statuses footer w=56",
   "value": [
-   "10.14_Slip ●  main         2 peers · build ok · ● relay",
-   "Sonnet 5.5 · low          ctx 9.1% · ch 98.4% · out 1.3k"
+   "10.14_Slip ●  main        iPhone ·  2 · build ok · ● ",
+   "Sonnet 5.5 · low                9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "statuses footer w=48",
   "value": [
-   "10.14_Slip ●  main           build ok · ● relay",
-   "Sonnet 5.5 · low  ctx 9.1% · ch 98.4% · out 1.3k"
+   "10.14_Slip ●  main          2 · build ok · ● ",
+   "Sonnet 5.5 · low        9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "statuses footer w=40",
   "value": [
-   "10.14_Slip ●  main   build ok · ● relay",
-   "Sonnet 5.5 · low     ctx 9.1% · ch 98.4%"
+   "10.14_Slip ●  main       build ok · ● ",
+   "Sonnet 5.5 · low         9.1% ·  98.4%"
   ]
  },
  {
   "step": "statuses footer w=30",
   "value": [
-   "10.14_Slip ●  main    ● relay",
-   "Sonnet 5.5 · low      ctx 9.1%"
+   "10.14_Slip ●  main        ● ",
+   "Sonnet 5.5 · low         9.1%"
   ]
  },
  {
   "step": "statuses footer w=20",
   "value": [
    "10.14_Slip ●  main",
-   "            ctx 9.1%"
+   "               9.1%"
   ]
  },
  {
   "step": "statuses footer w=10",
   "value": [
    "10.14_S\u001b[0m...\u001b[0m",
-   "  ctx 9.1%"
+   "     9.1%"
   ]
  },
  {
@@ -267,15 +267,15 @@
  {
   "step": "relay-waiting footer w=120",
   "value": [
-   "10.14_Slip ●  main                                                                iPhone · 2 peers · build ok · ● relay",
-   "Sonnet 5.5 · low                                                                          ctx 9.1% · ch 98.4% · out 1.3k"
+   "10.14_Slip ●  main                                                                        iPhone ·  2 · build ok · ● ",
+   "Sonnet 5.5 · low                                                                                9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "relay-waiting footer w=40",
   "value": [
-   "10.14_Slip ●  main   build ok · ● relay",
-   "Sonnet 5.5 · low     ctx 9.1% · ch 98.4%"
+   "10.14_Slip ●  main       build ok · ● ",
+   "Sonnet 5.5 · low         9.1% ·  98.4%"
   ]
  },
  {
@@ -289,15 +289,15 @@
  {
   "step": "relay-error footer w=120",
   "value": [
-   "10.14_Slip ●  main                                                                iPhone · 2 peers · build ok · ● relay",
-   "Sonnet 5.5 · low                                                                          ctx 9.1% · ch 98.4% · out 1.3k"
+   "10.14_Slip ●  main                                                                        iPhone ·  2 · build ok · ● ",
+   "Sonnet 5.5 · low                                                                                9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "relay-error footer w=40",
   "value": [
-   "10.14_Slip ●  main   build ok · ● relay",
-   "Sonnet 5.5 · low     ctx 9.1% · ch 98.4%"
+   "10.14_Slip ●  main       build ok · ● ",
+   "Sonnet 5.5 · low         9.1% ·  98.4%"
   ]
  },
  {
@@ -311,92 +311,92 @@
  {
   "step": "session 📡 host (1) footer w=120",
   "value": [
-   "10.14_Slip ●  main                                                                      iPhone · 1 peer host · build ok",
-   "Sonnet 5.5 · low                                                                          ctx 9.1% · ch 98.4% · out 1.3k"
+   "10.14_Slip ●  main                                                                         iPhone ·  1 host · build ok",
+   "Sonnet 5.5 · low                                                                                9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "session 📡 local (0) footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                    iPhone · build ok",
-   "Sonnet 5.5 · low                                                                          ctx 9.1% · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low                                                                                9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "session weird session text footer w=120",
   "value": [
    "10.14_Slip ●  main                                                               iPhone · weird session text · build ok",
-   "Sonnet 5.5 · low                                                                          ctx 9.1% · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low                                                                                9.1% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "ctx=70 footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "Sonnet 5.5 · low                                                                         ctx 70.0% · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low                                                                               70.0% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "ctx=90 footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "Sonnet 5.5 · low                                                                         ctx 90.0% · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low                                                                               90.0% ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "ctx=undefined footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "Sonnet 5.5 · low                                                                             ctx ? · ch 98.4% · out 1.3k"
+   "Sonnet 5.5 · low                                                                                   ? ·  98.4% · ↓ 1.3k"
   ]
  },
  {
   "step": "low cache footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "Sonnet 5.5 · low                                                                           ctx 9.1% · ch 10.0% · out 500"
+   "Sonnet 5.5 · low                                                                                 9.1% ·  10.0% · ↓ 500"
   ]
  },
  {
   "step": "no cache footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "Sonnet 5.5 · low                                                                                      ctx 9.1% · out 500"
+   "Sonnet 5.5 · low                                                                                           9.1% · ↓ 500"
   ]
  },
  {
   "step": "group idle footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "fast → Haiku 4.5 · low                                                                   ctx 9.1% · ch 98.4% · out 20.0M"
+   "fast → Haiku 4.5 · low                                                                         9.1% ·  98.4% · ↓ 20.0M"
   ]
  },
  {
   "step": "group idle footer w=40",
   "value": [
    "10.14_Slip ●  main                     ",
-   "fast → Haiku 4.5 · low          ctx 9.1%"
+   "fast → Haiku 4.5 · low   9.1% ·  98.4%"
   ]
  },
  {
   "step": "group busy footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "fast → Haiku 4.5 · low                                                                   ctx 9.1% · ch 98.4% · out 20.0M"
+   "fast → Haiku 4.5 · low                                                                         9.1% ·  98.4% · ↓ 20.0M"
   ]
  },
  {
   "step": "no model footer w=120",
   "value": [
    "10.14_Slip ●                                                                                                            ",
-   "no-model                                                                                 ctx 9.1% · ch 98.4% · out 20.0M"
+   "no-model                                                                                       9.1% ·  98.4% · ↓ 20.0M"
   ]
  },
  {
   "step": "home footer w=120",
   "value": [
    "~ ●  feature/x                                                                                                         ",
-   "Gpt 5.1 · high                                                                           ctx 9.1% · ch 98.4% · out 20.0M"
+   "Gpt 5.1 · high                                                                                 9.1% ·  98.4% · ↓ 20.0M"
   ]
  },
  {
@@ -579,7 +579,7 @@
   "step": "thinking footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "Sonnet 5.5 · low                                                                          ctx 9.1% · ch 98.4% · out 1.2k"
+   "Sonnet 5.5 · low                                                                                9.1% ·  98.4% · ↓ 1.2k"
   ]
  },
  {
@@ -642,14 +642,14 @@
   "step": "running footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "Sonnet 5.5 · low                                                              ctx 9.1% · ch 100.0% · out 10k · 115 tok/s"
+   "Sonnet 5.5 · low                                                                      9.1% ·  100.0% · ↓ 10k ·  115/s"
   ]
  },
  {
   "step": "running footer w=56",
   "value": [
    "10.14_Slip ●  main                                     ",
-   "Sonnet 5.5 · low        ctx 9.1% · ch 100.0% · 115 tok/s"
+   "Sonnet 5.5 · low      9.1% ·  100.0% · ↓ 10k ·  115/s"
   ]
  },
  {
@@ -735,7 +735,7 @@
   "step": "after run footer w=120",
   "value": [
    "10.14_Slip ●  main                                                                                                     ",
-   "Sonnet 5.5 · low                                                              ctx 9.1% · ch 98.4% · out 1.2k · 115 tok/s"
+   "Sonnet 5.5 · low                                                                      9.1% ·  98.4% · ↓ 1.2k ·  115/s"
   ]
  },
  {
@@ -826,7 +826,7 @@
   "step": "on footer w=80",
   "value": [
    "10.14_Slip ●  main                                                             ",
-   "Sonnet 5.5 · low                      ctx 9.1% · ch 98.4% · out 1.2k · 115 tok/s"
+   "Sonnet 5.5 · low                              9.1% ·  98.4% · ↓ 1.2k ·  115/s"
   ]
  },
  {

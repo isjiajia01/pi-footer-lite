@@ -115,22 +115,22 @@ test("footer asks Pi for context usage once per session leaf and model", async (
 	const footer = footerFactory(ctx)({ children: [], requestRender() {} }, {}, {});
 	const line = () => footer.render(80)[1].replace(/\x1b\[[\d;]+m/g, "");
 	try {
-		for (let i = 0; i < 100; i++) assert.match(line(), /ctx \?/);
+		for (let i = 0; i < 100; i++) assert.match(line(), /(?:ctx|\uf2db) \?/);
 		assert.equal(calls, 1);
 		leaf = "assistant"; percent = 8.1;
-		assert.match(line(), /ctx 8\.1%/);
+		assert.match(line(), /(?:ctx|\uf2db) 8\.1%/);
 		assert.equal(calls, 2);
 		ctx.model = { id: "same-model", contextWindow: 2000 }; percent = 4.1;
-		assert.match(line(), /ctx 4\.1%/);
+		assert.match(line(), /(?:ctx|\uf2db) 4\.1%/);
 		assert.equal(calls, 3);
 		leaf = "compaction"; percent = null;
-		assert.match(line(), /ctx \?/);
+		assert.match(line(), /(?:ctx|\uf2db) \?/);
 		leaf = "assistant"; percent = 4.1;
-		assert.match(line(), /ctx 4\.1%/);
+		assert.match(line(), /(?:ctx|\uf2db) 4\.1%/);
 		ctx.sessionManager = { ...manager }; percent = 2.5;
-		assert.match(line(), /ctx 2\.5%/);
+		assert.match(line(), /(?:ctx|\uf2db) 2\.5%/);
 		S.stats.dirty = true; percent = 3.5;
-		assert.match(line(), /ctx 3\.5%/);
+		assert.match(line(), /(?:ctx|\uf2db) 3\.5%/);
 		assert.equal(calls, 7);
 	} finally {
 		footer.dispose();

@@ -11,6 +11,11 @@ spinner embedded), the **bottom rule**, and a two-line **footer**.
 Sonnet 5.5 · low               ctx 9.1% · ch 98.8% · out 13k · 212 tok/s
 ```
 
+With a nerd font (`term.nerd`: Ghostty, WezTerm, iTerm2, kitty, Rex, or `PI_NERD_FONT=1`) the words
+become one-cell glyphs from `ICON` in `src/segments/builtin.ts`: ctx `\uf2db` (chip), ch `\uf1c0`
+(database), out `↓`, speed `\uf0e7` (bolt) + `/s`, peers `\uf10b` + count, push `\uf0ee`, relay
+`\uf0ec`. Line 2 then reads ` 9.1% ·  98.8% · ↓ 13k ·  212/s`. Without one the words stay.
+
 Color rules: each tab (= git project) gets one identity hue that only touches the rules and
 the `●` after the project name. Everything else is neutral gray. Brand coral = "agent
 working". Green/amber/red = status only. All mixing happens in OKLab (`src/color.ts`).

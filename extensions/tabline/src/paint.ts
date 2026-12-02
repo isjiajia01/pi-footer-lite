@@ -44,11 +44,14 @@ export function makePainter(mode: K.ColorMode): Painter {
 	};
 }
 
+/** Terminals whose users run a nerd font by default (TERM_PROGRAM, lowercased). Rex ships OpenMono Nerd. */
+const NERD_TERMINALS = new Set(["ghostty", "wezterm", "iterm.app", "kitty", "rex"]);
+
 export interface Term {
 	mode: K.ColorMode;
 	/** Shimmer, focus fade and pulsing dots. Off without a truecolor TTY or with NO_MOTION/REDUCE_MOTION=1. */
 	motion: boolean;
-	/** Nerd-font glyphs (branch icon). PI_NERD_FONT=1|0 overrides terminal sniffing. */
+	/** Nerd-font glyphs (branch, metric and status icons). PI_NERD_FONT=1|0 overrides terminal sniffing. */
 	nerd: boolean;
 }
 
@@ -57,7 +60,7 @@ export function detectTerm(env: Record<string, string | undefined> = process.env
 	return {
 		mode,
 		motion: isTTY && mode === "truecolor" && env.NO_MOTION !== "1" && env.REDUCE_MOTION !== "1",
-		nerd: env.PI_NERD_FONT ? env.PI_NERD_FONT === "1" : ["ghostty", "WezTerm", "iTerm.app", "kitty"].includes(env.TERM_PROGRAM ?? ""),
+		nerd: env.PI_NERD_FONT ? env.PI_NERD_FONT === "1" : NERD_TERMINALS.has((env.TERM_PROGRAM ?? "").toLowerCase()),
 	};
 }
 
