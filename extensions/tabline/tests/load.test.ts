@@ -216,11 +216,16 @@ test("a foreign editor shows suggestions through the decoration and gets its met
 	let text = "";
 	const seen: string[] = [];
 	let inputs = 0;
+	let shortcuts = 0;
+	let claimRight = false;
+	const cached = [`> ${CURSOR_MARKER}`];
 	const proto = {
 		renderTopBorder: () => "top", renderBottomBorder: () => "bottom",
 		getText: () => text, insertTextAtCursor: (value: string) => { text += value; },
-		handleInput: (data: string) => { seen.push(data); },
-		render: () => [`> ${CURSOR_MARKER}`],
+		// Like CustomEditor: extension shortcuts first, then the editor itself.
+		handleInput(this: any, data: string) { if (this.onExtensionShortcut?.(data)) return; seen.push(data); },
+		onExtensionShortcut: (data: string) => { shortcuts++; return claimRight && data === "\x1b[C"; },
+		render: () => cached,
 	};
 	const foreign: any = Object.create(proto, { actionHandlers: { value: new Map() }, focused: { value: true, writable: true } });
 	S.tui = { children: [foreign], requestRender() {} };
@@ -231,6 +236,13 @@ test("a foreign editor shows suggestions through the decoration and gets its met
 		assert.ok(target);
 		target.setSuggestion("跑一下测试");
 		assert.match(foreign.render(40)[0], /跑一下测试/u);
+		assert.equal(cached[0], `> ${CURSOR_MARKER}`, "the editor's own (possibly cached) lines are not mutated");
+		claimRight = true;
+		shortcuts = 0;
+		foreign.handleInput("\x1b[C");
+		assert.equal(text, "", "an extension shortcut on → wins over the draft");
+		assert.equal(shortcuts, 1, "and runs once");
+		claimRight = false;
 		foreign.handleInput("\x1b");
 		assert.deepEqual(seen, ["\x1b"], "Esc reaches the foreign editor");
 		assert.doesNotMatch(foreign.render(40)[0], /跑一下测试/u);
@@ -238,7 +250,7 @@ test("a foreign editor shows suggestions through the decoration and gets its met
 		foreign.handleInput("\t");
 		assert.equal(text, "跑一下测试");
 		assert.deepEqual(seen, ["\x1b"], "Tab was consumed by the suggestion");
-		assert.equal(inputs, 2);
+		assert.equal(inputs, 3);
 		detachBorders();
 		assert.equal(suggestionTarget(), undefined);
 		assert.equal(foreign.handleInput, proto.handleInput);
@@ -266,6 +278,57 @@ test("suggestion language is decided locally and the run summary keeps the lates
 		{ role: "toolResult", toolCallId: "1", isError: true },
 	]);
 	assert.deepEqual(summary, { tools: "bash×4", checks: ["npm test → failed", "npm test → ok"], failedCalls: 1 });
+	const outcomes = (command: string, isError: boolean) => {
+		const result = summarizeRun([
+			{ role: "assistant", content: [call("x", command)] },
+			{ role: "toolResult", toolCallId: "x", isError },
+		]);
+		return [...(result?.checks ?? []), ...(result?.git ?? [])];
+	};
+	assert.deepEqual(outcomes(`git commit -m "fix && npm test" && git push`, false), ["commit ok", "push ok"], "quoted text is not a command");
+	assert.deepEqual(outcomes("npm test && git push", true), ["npm test → outcome unknown", "push outcome unknown"], "a failed chain does not blame the test");
+	assert.deepEqual(outcomes("cd /repo && npm test", true), ["npm test → failed"], "setup before the test cannot be the failure");
+	assert.deepEqual(outcomes("npm test 2>&1 | tail -20", false), ["npm test → outcome unknown"], "a pipe hides the exit status");
+	assert.deepEqual(outcomes("npm test; echo done", false), ["npm test → outcome unknown"]);
+	assert.deepEqual(outcomes("cat <<'EOF' > notes.md\nnpm test\nEOF\ngit -c user.name=x commit -m y", false), ["commit ok"], "heredoc bodies are not commands");
+});
+
+test("the suggestion timeout settles a stream that ignores abort and says why", async (t) => {
+	const { createPromptSuggestions } = await import("../src/suggestions.ts");
+	const agentDir = fs.mkdtempSync(path.join(regTmp, "suggest-timeout-"));
+	fs.mkdirSync(path.join(agentDir, "supi"));
+	fs.writeFileSync(path.join(agentDir, "supi", "config.json"), '{"promptSuggestions":{"model":"test/slow"}}');
+	const oldDir = process.env.PI_CODING_AGENT_DIR;
+	process.env.PI_CODING_AGENT_DIR = agentDir;
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	const notices: string[] = [];
+	const shown: Array<string | undefined> = [];
+	const pending: boolean[] = [];
+	let finishStream: (value: unknown) => void = () => {};
+	const ctx: any = {
+		cwd: agentDir, isProjectTrusted: () => false,
+		sessionManager: { getSessionId: () => "s", getBranch: () => [] },
+		scopedModels: [{ model: { provider: "test", id: "slow", api: "openai-completions" } }],
+		// Never settles on abort, like a stuck stream.
+		modelRegistry: { streamSimple: () => ({ result: () => new Promise(resolve => { finishStream = resolve; }) }) },
+		ui: { getEditorText: () => "", notify: (message: string) => { notices.push(message); } },
+	};
+	const target = { setSuggestion: (text?: string) => { shown.push(text); }, setPending: (on: boolean) => { pending.push(on); } };
+	try {
+		const suggestions = createPromptSuggestions();
+		suggestions.configure(ctx);
+		void suggestions.start(ctx, target, { role: "assistant", stopReason: "stop", content: [{ type: "text", text: "Done. Run the tests?" }] } as any);
+		suggestions.release(ctx);
+		assert.deepEqual(pending, [true]);
+		t.mock.timers.tick(8_000);
+		assert.deepEqual(pending, [true, false], "the note goes away at the deadline");
+		assert.deepEqual(notices, ["Prompt suggestions (test/slow): no answer within 8s."]);
+		finishStream({ stopReason: "stop", content: [{ type: "text", text: "Late draft" }] });
+		await new Promise(setImmediate);
+		assert.deepEqual(shown, [], "a late answer is ignored");
+	} finally {
+		if (oldDir === undefined) delete process.env.PI_CODING_AGENT_DIR; else process.env.PI_CODING_AGENT_DIR = oldDir;
+	}
 });
 
 test("own editor path: TabEditor (real CustomEditor) draws our rules, pi's border when off", async () => {
@@ -417,7 +480,8 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		assert.equal(signal?.aborted, true);
 		await deliver("Wrong branch");
 		assert.doesNotMatch(preview(), /Wrong branch/u);
-		for (const invalid of ["NO_SUGGESTION", "建议：跑测试", "Run the first test.\nRun the second test.", "中".repeat(61)]) {
+		for (const invalid of ["NO_SUGGESTION", "建议：跑测试", "Run the first test.\nRun the second test.", "中".repeat(61),
+			"Force-push main", "Deploy production", "git push --force origin main", "Submit the build for App Store review", "部署到生产环境", "发布 1.2 版本", "删除数据库重来"]) {
 			await settle();
 			await deliver(invalid);
 			editor.handleInput("\t");
@@ -453,7 +517,7 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		];
 		await emit("agent_end", { messages: run });
 		assert.deepEqual((sent as any).runSummary, {
-			tools: "edit×2, bash×2", filesChanged: ["a.ts", "b.ts"], checks: ["npm test → failed"], git: ["commit ok", "push ok"], failedCalls: 1,
+			tools: "edit×2, bash×2", filesChanged: ["a.ts", "b.ts"], checks: ["npm test → outcome unknown"], git: ["commit ok", "push ok"], failedCalls: 1,
 		});
 		await emit("agent_settled", { aborted: false });
 

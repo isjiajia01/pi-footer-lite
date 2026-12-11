@@ -54,6 +54,8 @@ type SuggestionHost = {
 	getText(): string;
 	insertTextAtCursor(text: string): void;
 	getPaddingX?(): number;
+	/** Pi gives extension shortcuts the first look at every key; a draft must not take that away. */
+	onExtensionShortcut?: (data: string) => boolean | undefined;
 };
 
 /** One dim, single-line draft after the cursor of an empty editor. Tab or → inserts it, Esc dismisses it. */
@@ -97,6 +99,8 @@ class SuggestionSlot implements SuggestionTarget {
 		const suggestion = this.visible();
 		if (!suggestion) return false;
 		if (matchesKey(data, "right") || matchesKey(data, "tab")) {
+			// The shortcut has run if it claims the key; report it consumed so the editor does not run it again.
+			if (this.host.onExtensionShortcut?.(data)) return true;
 			this.setSuggestion();
 			this.host.insertTextAtCursor(suggestion);
 			return true;
@@ -112,6 +116,7 @@ class SuggestionSlot implements SuggestionTarget {
 		if (!suggestion && !pending) return lines;
 		const i = lines.findIndex((line) => line.includes(CURSOR_MARKER));
 		if (i < 0) return lines;
+		lines = lines.slice(); // an editor may cache and reuse its render result
 		const cursor = lines[i].trimEnd();
 		const room = width - visibleWidth(cursor) - (this.host.getPaddingX?.() ?? 0);
 		if (suggestion) {
