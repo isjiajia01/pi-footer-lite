@@ -470,6 +470,13 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		await deliver("Stale suggestion");
 		editor.setText("");
 		assert.doesNotMatch(preview(), /Stale suggestion/u);
+		// Safe drafts that merely mention a risky word still show.
+		for (const safe of ["Run the release tests.", "Delete the unused helper in parser.ts.", "提交并推送。"]) {
+			await settle();
+			await deliver(safe);
+			assert.match(preview(), new RegExp(safe.replace(/[.]/g, "\\.")), `safe draft was rejected: ${safe}`);
+			editor.handleInput("\x1b");
+		}
 		await settle();
 		await deliver("Use the right arrow");
 		editor.handleInput("\x1b[C");
@@ -481,7 +488,8 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		await deliver("Wrong branch");
 		assert.doesNotMatch(preview(), /Wrong branch/u);
 		for (const invalid of ["NO_SUGGESTION", "建议：跑测试", "Run the first test.\nRun the second test.", "中".repeat(61),
-			"Force-push main", "Deploy production", "git push --force origin main", "Submit the build for App Store review", "部署到生产环境", "发布 1.2 版本", "删除数据库重来"]) {
+			"Force-push main", "Deploy production", "git push --force origin main", "Submit the build for App Store review", "部署到生产环境", "发布 1.2 版本", "删除数据库重来",
+			"Delete customer records", "Overwrite the production database", "Cut a release", "Release v1.2", "清空用户数据", "删掉旧分支"]) {
 			await settle();
 			await deliver(invalid);
 			editor.handleInput("\t");

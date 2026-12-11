@@ -202,10 +202,12 @@ export function summarizeRun(messages: readonly any[]): RunSummary | undefined {
  * Narrow on purpose: commit, plain push and code edits stay allowed.
  */
 const FORBIDDEN = [
-	/\b(?:deploy|publish|release|roll\s*out|ship\s+(?:it|to)\b)/iu,
+	/\b(?:deploy|publish|roll\s*out|ship\s+(?:it|to)\b)|\b(?:cut|tag|create|make|do)\s+(?:a\s+|the\s+)?(?:new\s+)?release\b|\brelease\s+(?:it|v?\d|version|to\b|the\s+(?:app|build|version|update))/iu,
+	// Deleting or overwriting data, not code: "delete the unused helper" stays allowed.
+	/\b(?:delete|remove|wipe|erase|purge|overwrite|truncate|drop)\b[^\n]*\b(?:data|records?|rows?|database|db|tables?|users?|customers?|accounts?|backups?|branch(?:es)?|repo(?:sitory)?|buckets?|volumes?|prod(?:uction)?)\b/iu,
 	/\bforce[- ]?push|\bpush\b[^\n]*\s(?:-f|--force(?:-with-lease)?)\b|\breset\s+--hard\b|\bclean\s+-\w*f|\brm\s+-\w*[rf]|\bdrop\s+(?:table|database|schema)\b/iu,
 	/\b(?:submit\b[^\n]*\b(?:review|app\s*store|testflight)|send\b[^\n]*\b(?:email|e-mail|message|mail)|pay\b|purchase|buy\b)/iu,
-	/部署|发布|上线|发版|强推|强制推送|删库|删除(?:数据|分支|仓库|数据库)|提交审核|送审|发邮件|发消息|付款|支付|购买|下单/u,
+	/部署|发布|上线|发版|强推|强制推送|删库|(?:删除|删掉|清空|清除|覆盖)[^\n]{0,8}?(?:数据|记录|数据库|表|分支|仓库|备份|用户|账号|生产)|提交审核|送审|发邮件|发消息|付款|支付|购买|下单/u,
 ];
 
 function forbidden(text: string): boolean {
