@@ -41,7 +41,11 @@ export function renderBottom(width: number, hidden: number, fallback: () => stri
 /** Where a prompt suggestion can be shown: Tabline's own editor or a decorated foreign one. */
 export interface SuggestionTarget {
 	setSuggestion(text?: string): void;
+	/** A request is in flight: a dim note sits at the right end of the empty input line. */
+	setPending(pending: boolean): void;
 }
+
+const PENDING_NOTE = "generating suggestion…";
 
 /** The editor surface a suggestion needs. Pi's Editor and every CustomEditor have it. */
 type SuggestionHost = {
@@ -55,6 +59,7 @@ type SuggestionHost = {
 /** One dim, single-line draft after the cursor of an empty editor. Tab or → inserts it, Esc dismisses it. */
 class SuggestionSlot implements SuggestionTarget {
 	private text?: string;
+	private pending = false;
 	private readonly host: SuggestionHost;
 	private readonly requestRender: () => void;
 	private readonly onInput: () => (() => void) | undefined;
@@ -71,9 +76,19 @@ class SuggestionSlot implements SuggestionTarget {
 		this.requestRender();
 	}
 
-	private visible(): string | undefined {
+	setPending(pending: boolean): void {
+		if (this.pending === pending) return;
+		this.pending = pending;
+		this.requestRender();
+	}
+
+	private empty(): boolean {
 		const host = this.host;
-		return S.enabled && host.focused && this.text && !host.capturesViewportInput && host.getText() === "" ? this.text : undefined;
+		return S.enabled && host.focused && !host.capturesViewportInput && host.getText() === "";
+	}
+
+	private visible(): string | undefined {
+		return this.text && this.empty() ? this.text : undefined;
 	}
 
 	/** Returns true when the key was consumed by the suggestion. */
@@ -93,12 +108,19 @@ class SuggestionSlot implements SuggestionTarget {
 
 	decorate(lines: string[], width: number): string[] {
 		const suggestion = this.visible();
-		if (!suggestion) return lines;
+		const pending = !suggestion && this.pending && this.empty();
+		if (!suggestion && !pending) return lines;
 		const i = lines.findIndex((line) => line.includes(CURSOR_MARKER));
 		if (i < 0) return lines;
 		const cursor = lines[i].trimEnd();
 		const room = width - visibleWidth(cursor) - (this.host.getPaddingX?.() ?? 0);
-		if (room > 0) lines[i] = cursor + paint.tone("label", truncateToWidth(suggestion, room));
+		if (suggestion) {
+			if (room > 0) lines[i] = cursor + paint.tone("label", truncateToWidth(suggestion, room));
+		} else {
+			const note = visibleWidth(PENDING_NOTE);
+			// Right-aligned, with at least two columns between it and the cursor; skipped when it would not fit.
+			if (room >= note + 2) lines[i] = cursor + " ".repeat(room - note) + paint.tone("label", PENDING_NOTE);
+		}
 		return lines;
 	}
 }
@@ -119,6 +141,10 @@ export class TabEditor extends CustomEditor implements SuggestionTarget {
 
 	setSuggestion(text?: string): void {
 		this.slot.setSuggestion(text);
+	}
+
+	setPending(pending: boolean): void {
+		this.slot.setPending(pending);
 	}
 
 	override handleInput(data: string): void {

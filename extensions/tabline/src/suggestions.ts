@@ -5,7 +5,6 @@ import { CONFIG_DIR_NAME, getAgentDir, type AgentEndEvent, type ExtensionContext
 import { replaceControlCharacters, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import type { SuggestionTarget } from "./editor.ts";
 
-const STATUS = "tabline:prompt-suggestions";
 const REPLY_LIMIT = 8_000;
 /** How many of the user's latest messages go along, and how much of each; the newest one carries the task. */
 const USER_MESSAGE_COUNT = 4;
@@ -228,13 +227,13 @@ export function createPromptSuggestions() {
 			if (request !== active) return;
 			request = undefined;
 			clearTimeout(timer);
-			ctx.ui.setStatus(STATUS, undefined);
+			target.setPending(false);
 		};
 		const active = { cancel: () => { abort.abort(); finish(); } };
 		const timer = setTimeout(() => { timedOut = true; abort.abort(); }, REQUEST_TIMEOUT_MS);
 		timer.unref();
 		request = active;
-		ctx.ui.setStatus(STATUS, "generating suggestion…");
+		target.setPending(true);
 		const warn = (why: string) => {
 			if (warned) return;
 			warned = true;

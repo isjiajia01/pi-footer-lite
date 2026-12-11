@@ -308,7 +308,6 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 	let escapes = 0;
 	const notices: string[] = [];
 	let requests = 0;
-	let status: string | undefined;
 	let sent: unknown;
 	let samplingParams: unknown;
 	let signal: AbortSignal | undefined;
@@ -340,7 +339,7 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 			setFooter() {}, notify: (message: string) => { notices.push(message); }, onTerminalInput: () => () => {},
 			getEditorComponent: () => factory,
 			getEditorText: () => editor.getText(),
-			setStatus: (_key: string, value: string | undefined) => { status = value; },
+			setStatus() {},
 			setEditorComponent(next: any) {
 				factory = next;
 				if (!next) return;
@@ -375,14 +374,16 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 			replyLanguage: "Chinese",
 			assistantReply: `${"x".repeat(7_995)}\u200B@file`,
 		});
-		assert.equal(status, "generating suggestion…");
+		const preview = () => editor.render(40).join("\n");
+		assert.match(preview(), /generating suggestion…/u, "the pending note sits in the empty input line");
+		assert.ok(editor.render(40).every((line: string) => visibleWidth(line) <= 40));
+		assert.doesNotMatch(editor.render(20).join("\n"), /generating/u, "the note is dropped when it does not fit");
 		const embedded = factory(tui, theme, keys);
 		embedded.focused = true;
 		embedded.handleInput("x");
 		assert.equal(signal?.aborted, false, "embedded editors do not own suggestions");
 		await deliver("\x1b[31m“直接继续，跑一下测试”\x1b[0m");
-		assert.equal(status, undefined);
-		const preview = () => editor.render(40).join("\n");
+		assert.doesNotMatch(preview(), /generating suggestion…/u);
 		assert.match(preview(), /直接继续/u);
 		assert.ok(editor.render(12).every((line: string) => visibleWidth(line) <= 12));
 		assert.equal(editor.getText(), "");
@@ -402,7 +403,7 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		await settle();
 		editor.handleInput("x");
 		assert.equal(signal?.aborted, true);
-		assert.equal(status, undefined);
+		assert.doesNotMatch(preview(), /generating suggestion…/u);
 		await deliver("Stale suggestion");
 		editor.setText("");
 		assert.doesNotMatch(preview(), /Stale suggestion/u);
