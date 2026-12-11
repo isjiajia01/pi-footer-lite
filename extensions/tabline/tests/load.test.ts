@@ -470,9 +470,9 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		await deliver("Stale suggestion");
 		editor.setText("");
 		assert.doesNotMatch(preview(), /Stale suggestion/u);
-		// Drafts that only mention a risky word, or delete something, still show: the user sends them.
-		for (const safe of ["Run the release tests.", "Delete the unused helper in parser.ts.", "提交并推送。",
-			"Delete customer records", "删掉旧分支 feature-x。", "git reset --hard origin/main"]) {
+		// No action is filtered after generation: the user reads and sends every draft.
+		for (const safe of ["Run the release tests.", "提交并推送。", "Delete customer records", "删掉旧分支 feature-x。",
+			"git reset --hard origin/main", "Force-push main", "Deploy production", "发布 1.2 版本"]) {
 			await settle();
 			await deliver(safe);
 			assert.match(preview(), new RegExp(safe.replace(/[.]/g, "\\.")), `safe draft was rejected: ${safe}`);
@@ -488,9 +488,7 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		assert.equal(signal?.aborted, true);
 		await deliver("Wrong branch");
 		assert.doesNotMatch(preview(), /Wrong branch/u);
-		for (const invalid of ["NO_SUGGESTION", "建议：跑测试", "Run the first test.\nRun the second test.", "中".repeat(61),
-			"Force-push main", "Deploy production", "git push --force origin main", "Submit the build for App Store review", "部署到生产环境", "发布 1.2 版本",
-			"Cut a release", "Release v1.2"]) {
+		for (const invalid of ["NO_SUGGESTION", "建议：跑测试", "Run the first test.\nRun the second test.", "中".repeat(61)]) {
 			await settle();
 			await deliver(invalid);
 			editor.handleInput("\t");
