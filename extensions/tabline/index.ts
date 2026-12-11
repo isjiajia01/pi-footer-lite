@@ -14,17 +14,17 @@
  * Shimmer derived from pi-claude-shimmer (MIT, ouzhenkun — see LICENSE).
  */
 
-import type { AgentEndEvent, ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { pulse } from "./src/animate.ts";
 import { createCaffeinate, describeCaffeinate, parseMode } from "./src/caffeinate.ts";
-import { attachBorders, detachBorders, TabEditor } from "./src/editor.ts";
+import { attachBorders, detachBorders, onSuggestionInput, suggestionTarget, TabEditor } from "./src/editor.ts";
 import { footerFactory } from "./src/footer.ts";
 import { probeMagpieRoute, stopMagpieProbe } from "./src/magpie.ts";
 import { paint } from "./src/paint.ts";
 import { beginTurn, doneMessage, endTool, finishResponse, onStreamEvent, setWaitingForUser, startRun, startTool, stopRun, streamPhase, toolActivity } from "./src/spinner.ts";
 import { redraw, S } from "./src/state.ts";
 import { addMessage, type Msg } from "./src/stats.ts";
-import { createPromptSuggestions } from "./src/suggestions.ts";
+import { createPromptSuggestions, summarizeRun } from "./src/suggestions.ts";
 import { resolveTab, unregisterTab } from "./src/tab.ts";
 import { startFocusReporting, stopBackgroundTracking, stopFocusReporting } from "./src/terminal.ts";
 import { createTimeline } from "./src/timeline.ts";
@@ -33,14 +33,17 @@ export default function tabline(pi: ExtensionAPI) {
 	/** The editor factory we installed (only when no other extension owned the editor). */
 	let ownFactory: Parameters<ExtensionUIContext["setEditorComponent"]>[0];
 	let mainEditor: TabEditor | undefined;
-	let lastReply: Extract<AgentEndEvent["messages"][number], { role: "assistant" }> | undefined;
 	let activeSideRuns = 0;
 	const suggestions = createPromptSuggestions();
+	onSuggestionInput(suggestions.cancel);
 	const caffeinate = createCaffeinate();
+	/** Where a draft can go right now: our own editor while it is mounted, else a decorated foreign one. */
+	const currentTarget = (ctx: any) => suggestionTarget(ownFactory && ctx.ui.getEditorComponent?.() === ownFactory ? mainEditor : undefined);
+	let noTargetNoted = false;
 	const clearSuggestion = () => {
-		lastReply = undefined;
 		suggestions.cancel();
 		mainEditor?.setSuggestion();
+		suggestionTarget()?.setSuggestion();
 	};
 	pi.events?.on("supi:side-run:start", () => { activeSideRuns++; });
 	pi.events?.on("supi:side-run:end", () => { activeSideRuns = Math.max(0, activeSideRuns - 1); });
@@ -77,7 +80,7 @@ export default function tabline(pi: ExtensionAPI) {
 		if (!ctx.ui.getEditorComponent?.()) {
 			let isMain = true;
 			ownFactory = (tui, theme, keybindings) => {
-				const editor = new TabEditor(tui, theme, keybindings, isMain ? suggestions.cancel : undefined);
+				const editor = new TabEditor(tui, theme, keybindings, isMain);
 				if (isMain) {
 					isMain = false;
 					S.tui = tui;
@@ -106,6 +109,7 @@ export default function tabline(pi: ExtensionAPI) {
 		timeline.reset();
 		clearSuggestion();
 		activeSideRuns = 0;
+		noTargetNoted = false;
 		if (ctx.mode === "tui") suggestions.configure(ctx);
 		if (S.enabled) install(ctx);
 		S.stats.dirty = true;
@@ -152,6 +156,7 @@ export default function tabline(pi: ExtensionAPI) {
 		beginRun(event, ctx);
 	});
 	pi.on("turn_start", (event, ctx) => {
+		clearSuggestion(); // a hook continued the run after agent_end
 		if (ctx.mode === "tui") caffeinate.acquire();
 		if (ctx.mode === "tui" && S.enabled) timeline.start();
 		timeline.turn();
@@ -206,13 +211,23 @@ export default function tabline(pi: ExtensionAPI) {
 		probeMagpieRoute(ctx);
 		timeline.working();
 		const last = event.messages.findLast((message) => message.role === "assistant");
-		if (mainEditor) lastReply = last;
 		stopReason = last?.stopReason;
 		if (S.run.active) finishResponse(S.run, Date.now());
 		else redraw();
+		// Ask for the draft now; it shows once the run settles.
+		if (ctx.mode !== "tui" || !last || last.stopReason !== "stop" || activeSideRuns) return;
+		const target = currentTarget(ctx);
+		if (target) void suggestions.start(ctx, target, last, summarizeRun(event.messages));
+		else if (!noTargetNoted && S.enabled && suggestions.configured()) {
+			noTargetNoted = true;
+			ctx.ui.notify("Prompt suggestions are off: the mounted editor does not support them.", "info");
+		}
 	});
 	pi.on("agent_before_settle", ({ outcome }) => {
-		if (outcome === "error") stopReason = "error";
+		if (outcome === "error") {
+			stopReason = "error";
+			suggestions.cancel();
+		}
 	});
 	pi.on("agent_settled", (event, ctx) => {
 		caffeinate.release();
@@ -224,11 +239,8 @@ export default function tabline(pi: ExtensionAPI) {
 			redraw();
 			ctx.ui.notify(paint.tone("label", doneMessage(event.aborted ? "aborted" : stopReason, elapsed, outTokens)), "info");
 		}
-		const reply = lastReply;
-		lastReply = undefined;
-		if (!event.aborted && stopReason !== "error" && !activeSideRuns && reply && mainEditor && ctx.ui.getEditorComponent() === ownFactory) {
-			void suggestions.start(ctx, mainEditor, reply);
-		}
+		if (event.aborted || stopReason === "error" || activeSideRuns) suggestions.cancel();
+		else suggestions.release(ctx);
 	});
 
 	// The advisor has no startup scan or event hooks; even its modules load on demand.

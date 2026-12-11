@@ -209,6 +209,65 @@ test("editor discovery skips the transcript after attachment and detects a repla
 	}
 });
 
+test("a foreign editor shows suggestions through the decoration and gets its methods back on detach", async () => {
+	const { attachBorders, detachBorders, onSuggestionInput, suggestionTarget } = await import("../src/editor.ts");
+	const { S } = await import("../src/state.ts");
+	const { CURSOR_MARKER } = await import("@earendil-works/pi-tui");
+	let text = "";
+	const seen: string[] = [];
+	let inputs = 0;
+	const proto = {
+		renderTopBorder: () => "top", renderBottomBorder: () => "bottom",
+		getText: () => text, insertTextAtCursor: (value: string) => { text += value; },
+		handleInput: (data: string) => { seen.push(data); },
+		render: () => [`> ${CURSOR_MARKER}`],
+	};
+	const foreign: any = Object.create(proto, { actionHandlers: { value: new Map() }, focused: { value: true, writable: true } });
+	S.tui = { children: [foreign], requestRender() {} };
+	onSuggestionInput(() => { inputs++; });
+	try {
+		assert.equal(attachBorders(true), true);
+		const target = suggestionTarget();
+		assert.ok(target);
+		target.setSuggestion("跑一下测试");
+		assert.match(foreign.render(40)[0], /跑一下测试/u);
+		foreign.handleInput("\x1b");
+		assert.deepEqual(seen, ["\x1b"], "Esc reaches the foreign editor");
+		assert.doesNotMatch(foreign.render(40)[0], /跑一下测试/u);
+		target.setSuggestion("跑一下测试");
+		foreign.handleInput("\t");
+		assert.equal(text, "跑一下测试");
+		assert.deepEqual(seen, ["\x1b"], "Tab was consumed by the suggestion");
+		assert.equal(inputs, 2);
+		detachBorders();
+		assert.equal(suggestionTarget(), undefined);
+		assert.equal(foreign.handleInput, proto.handleInput);
+		assert.equal(foreign.render, proto.render);
+	} finally {
+		onSuggestionInput();
+		detachBorders();
+		S.tui = undefined;
+	}
+});
+
+test("suggestion language is decided locally and the run summary keeps the latest outcomes", async () => {
+	const { replyLanguage, summarizeRun } = await import("../src/suggestions.ts");
+	assert.equal(replyLanguage(["你看看目前我们这个tabline里边的那个回复suggestion"]), "Chinese");
+	assert.equal(replyLanguage(["全部完成", "run `npm test` in /repo/src/index.ts please", "提交。"]), "Chinese");
+	assert.equal(replyLanguage(["Please fix the build", "继续"]), "Chinese", "the newest message breaks a tie");
+	assert.equal(replyLanguage(["继续", "Please fix the build"]), undefined, "Latin script is left to the model");
+	assert.equal(replyLanguage(["テストを実行して"]), "Japanese");
+	assert.equal(replyLanguage(["테스트 실행해줘"]), "Korean");
+	assert.equal(replyLanguage([]), undefined);
+	assert.equal(summarizeRun([{ role: "assistant", content: [{ type: "text", text: "hi" }] }]), undefined);
+	const call = (id: string, command: string) => ({ type: "toolCall", id, name: "bash", arguments: { command } });
+	const summary = summarizeRun([
+		{ role: "assistant", content: [call("1", "npm test"), call("2", "FOO=1 npm test > out.txt"), call("3", "ls"), call("4", "git status")] },
+		{ role: "toolResult", toolCallId: "1", isError: true },
+	]);
+	assert.deepEqual(summary, { tools: "bash×4", checks: ["npm test → failed", "npm test → ok"], failedCalls: 1 });
+});
+
 test("own editor path: TabEditor (real CustomEditor) draws our rules, pi's border when off", async () => {
 	const { TabEditor } = await import("../src/editor.ts");
 	const { S } = await import("../src/state.ts");
@@ -242,10 +301,12 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 	const tui = { children: [] as any[], terminal: { rows: 40, columns: 80 }, requestRender() {} };
 	const id = (text: string) => text;
 	const theme = { borderColor: id, selectList: { selectedPrefix: id, selectedText: id, description: id, scrollInfo: id, noMatch: id } };
-	const keys = { matches: () => false, getKeys: () => [] };
+	const keys = { matches: (data: string, action: string) => action === "app.interrupt" && data === "\x1b", getKeys: () => [] };
 	let factory: any;
 	let editor: any;
 	let submits = 0;
+	let escapes = 0;
+	const notices: string[] = [];
 	let requests = 0;
 	let status: string | undefined;
 	let sent: unknown;
@@ -276,7 +337,7 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 			return { result: () => new Promise(resolveResult => { resolve = resolveResult; }) };
 		} },
 		ui: {
-			setFooter() {}, notify() {}, onTerminalInput: () => () => {},
+			setFooter() {}, notify: (message: string) => { notices.push(message); }, onTerminalInput: () => () => {},
 			getEditorComponent: () => factory,
 			getEditorText: () => editor.getText(),
 			setStatus: (_key: string, value: string | undefined) => { status = value; },
@@ -286,6 +347,7 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 				editor = next(tui, theme, keys);
 				editor.focused = true;
 				editor.onSubmit = () => { submits++; };
+				editor.onEscape = () => { escapes++; };
 				tui.children = [editor];
 			},
 		},
@@ -298,17 +360,19 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		await emit("agent_end", { messages: [reply] });
 		await emit("agent_settled", { aborted: false });
 	};
-	const deliver = async (text: string) => {
-		resolve({ stopReason: "stop", content: [{ type: "text", text }] });
+	const deliverResult = async (result: unknown) => {
+		resolve(result);
 		await new Promise(setImmediate);
 	};
+	const deliver = (text: string) => deliverResult({ stopReason: "stop", content: [{ type: "text", text }] });
 	try {
 		await emit("session_start");
 		await settle();
 		assert.equal(configuredModel, model);
 		assert.equal(samplingParams, undefined);
 		assert.deepEqual(sent, {
-			userMessages: ["Weiter mit Punkt 2", "能把这个逻辑链弄得清楚点吗", `你看看${"长".repeat(297)}`],
+			userMessages: ["Weiter mit Punkt 2", "能把这个逻辑链弄得清楚点吗", `你看看${"长".repeat(400)}`],
+			replyLanguage: "Chinese",
 			assistantReply: `${"x".repeat(7_995)}\u200B@file`,
 		});
 		assert.equal(status, "generating suggestion…");
@@ -334,6 +398,7 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		await deliver("Dismiss me");
 		editor.handleInput("\x1b");
 		assert.doesNotMatch(preview(), /Dismiss me/u);
+		assert.equal(escapes, 1, "Esc still reaches Pi, so its double-Esc timing is unchanged");
 		await settle();
 		editor.handleInput("x");
 		assert.equal(signal?.aborted, true);
@@ -357,14 +422,52 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 			editor.handleInput("\t");
 			assert.equal(editor.getText(), "", `invalid draft was displayed: ${invalid}`);
 		}
-		const beforeAbortedRun = requests;
+		// The request starts at agent_end; an aborted run cancels it before anything shows.
 		await emit("agent_end", { messages: [reply] });
 		await emit("agent_settled", { aborted: true });
-		assert.equal(requests, beforeAbortedRun);
+		assert.equal(signal?.aborted, true);
+		await deliver("Aborted draft");
+		assert.doesNotMatch(preview(), /Aborted draft/u);
+
+		// A draft that arrives before the run settles waits for agent_settled.
+		await emit("agent_end", { messages: [reply] });
+		await deliver("Early draft");
+		assert.doesNotMatch(preview(), /Early draft/u);
+		await emit("agent_settled", { aborted: false });
+		assert.match(preview(), /Early draft/u);
+		editor.handleInput("\x1b");
+
+		// The run summary tells the model what was changed, checked and committed.
+		const run = [
+			{ role: "user", content: "改一下" },
+			{ role: "assistant", stopReason: "toolUse", content: [
+				{ type: "toolCall", id: "e1", name: "edit", arguments: { path: "/repo/src/a.ts" } },
+				{ type: "toolCall", id: "e2", name: "edit", arguments: { path: "/repo/src/b.ts" } },
+				{ type: "toolCall", id: "b1", name: "bash", arguments: { command: "cd /repo && timeout 300 npm test 2>&1 | tail" } },
+				{ type: "toolCall", id: "b2", name: "bash", arguments: { command: "git -C /repo commit -m x && git push" } },
+			] },
+			{ role: "toolResult", toolCallId: "b1", toolName: "bash", isError: true, content: [] },
+			{ role: "toolResult", toolCallId: "b2", toolName: "bash", isError: false, content: [] },
+			reply,
+		];
+		await emit("agent_end", { messages: run });
+		assert.deepEqual((sent as any).runSummary, {
+			tools: "edit×2, bash×2", filesChanged: ["a.ts", "b.ts"], checks: ["npm test → failed"], git: ["commit ok", "push ok"], failedCalls: 1,
+		});
+		await emit("agent_settled", { aborted: false });
+
+		// Failures say why, once per session until a request succeeds.
+		await deliverResult({ stopReason: "error", errorMessage: "upstream 502", content: [] });
+		await settle();
+		await deliverResult({ stopReason: "error", errorMessage: "again", content: [] });
+		assert.deepEqual(notices.filter(n => n.startsWith("Prompt suggestions")), ["Prompt suggestions (test/flash): request failed: upstream 502"]);
+
+		const beforeMissingModel = requests;
 		ctx.scopedModels.length = 0;
 		await settle();
-		assert.equal(requests, beforeAbortedRun);
+		assert.equal(requests, beforeMissingModel);
 
+		// Thinking is switched off through config, not by recognising one model ID.
 		await emit("session_shutdown");
 		const flash = { provider: "magpie", id: "auto/deepseek-v4.1-flash", api: "openai-completions" };
 		ctx.scopedModels = [{ model: flash }];
@@ -372,6 +475,12 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		await emit("session_start");
 		await settle();
 		assert.equal(configuredModel, flash);
+		assert.equal(samplingParams, undefined);
+		await deliver("NO_SUGGESTION");
+		await emit("session_shutdown");
+		fs.writeFileSync(path.join(agentDir, "supi", "config.json"), '{"promptSuggestions":{"model":"magpie/auto/deepseek-v4.1-flash","samplingParams":{"thinking":{"type":"disabled"}}}}');
+		await emit("session_start");
+		await settle();
 		assert.deepEqual(samplingParams, { thinking: { type: "disabled" } });
 		await deliver("NO_SUGGESTION");
 	} finally {

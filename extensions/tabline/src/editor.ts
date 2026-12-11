@@ -38,51 +38,95 @@ export function renderBottom(width: number, hidden: number, fallback: () => stri
 	return S.enabled ? bottomRule(ruleInput(width, hidden)) : fallback();
 }
 
-export class TabEditor extends CustomEditor {
-	private suggestion?: string;
-	private readonly onInput?: () => void;
+/** Where a prompt suggestion can be shown: Tabline's own editor or a decorated foreign one. */
+export interface SuggestionTarget {
+	setSuggestion(text?: string): void;
+}
 
-	constructor(tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager, onInput?: () => void) {
-		super(tui, theme, keybindings, { embedWorkingStatus: true });
+/** The editor surface a suggestion needs. Pi's Editor and every CustomEditor have it. */
+type SuggestionHost = {
+	focused: boolean;
+	readonly capturesViewportInput?: boolean;
+	getText(): string;
+	insertTextAtCursor(text: string): void;
+	getPaddingX?(): number;
+};
+
+/** One dim, single-line draft after the cursor of an empty editor. Tab or → inserts it, Esc dismisses it. */
+class SuggestionSlot implements SuggestionTarget {
+	private text?: string;
+	private readonly host: SuggestionHost;
+	private readonly requestRender: () => void;
+	private readonly onInput: () => (() => void) | undefined;
+
+	constructor(host: SuggestionHost, requestRender: () => void, onInput: () => (() => void) | undefined) {
+		this.host = host;
+		this.requestRender = requestRender;
 		this.onInput = onInput;
 	}
 
 	setSuggestion(text?: string): void {
-		if (this.suggestion === text) return;
-		this.suggestion = text;
-		this.tui.requestRender();
+		if (this.text === text) return;
+		this.text = text;
+		this.requestRender();
 	}
 
-	private visibleSuggestion(): string | undefined {
-		return S.enabled && this.focused && this.suggestion && !this.capturesViewportInput && this.getText() === ""
-			? this.suggestion : undefined;
+	private visible(): string | undefined {
+		const host = this.host;
+		return S.enabled && host.focused && this.text && !host.capturesViewportInput && host.getText() === "" ? this.text : undefined;
 	}
 
-	override handleInput(data: string): void {
-		this.onInput?.();
-		const suggestion = this.visibleSuggestion();
-		if (suggestion && (matchesKey(data, "right") || matchesKey(data, "tab"))) {
+	/** Returns true when the key was consumed by the suggestion. */
+	handle(data: string): boolean {
+		this.onInput()?.();
+		const suggestion = this.visible();
+		if (!suggestion) return false;
+		if (matchesKey(data, "right") || matchesKey(data, "tab")) {
 			this.setSuggestion();
-			this.insertTextAtCursor(suggestion);
-			return;
+			this.host.insertTextAtCursor(suggestion);
+			return true;
 		}
-		if (suggestion && matchesKey(data, "escape")) {
-			this.setSuggestion();
-			return;
-		}
-		super.handleInput(data);
+		// Esc hides the draft and still reaches the editor, so Pi's double-Esc keeps its timing.
+		if (matchesKey(data, "escape")) this.setSuggestion();
+		return false;
 	}
 
-	override render(width: number): string[] {
-		const lines = super.render(width);
-		const suggestion = this.visibleSuggestion();
+	decorate(lines: string[], width: number): string[] {
+		const suggestion = this.visible();
 		if (!suggestion) return lines;
 		const i = lines.findIndex((line) => line.includes(CURSOR_MARKER));
 		if (i < 0) return lines;
 		const cursor = lines[i].trimEnd();
-		const room = width - visibleWidth(cursor) - this.getPaddingX();
+		const room = width - visibleWidth(cursor) - (this.host.getPaddingX?.() ?? 0);
 		if (room > 0) lines[i] = cursor + paint.tone("label", truncateToWidth(suggestion, room));
 		return lines;
+	}
+}
+
+/** Called on every key in the editor that shows suggestions; index.ts cancels a pending request here. */
+let suggestionInput: (() => void) | undefined;
+export function onSuggestionInput(handler?: () => void): void {
+	suggestionInput = handler;
+}
+
+export class TabEditor extends CustomEditor implements SuggestionTarget {
+	private readonly slot: SuggestionSlot;
+
+	constructor(tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager, main = false) {
+		super(tui, theme, keybindings, { embedWorkingStatus: true });
+		this.slot = new SuggestionSlot(this, () => this.tui.requestRender(), () => main ? suggestionInput : undefined);
+	}
+
+	setSuggestion(text?: string): void {
+		this.slot.setSuggestion(text);
+	}
+
+	override handleInput(data: string): void {
+		if (!this.slot.handle(data)) super.handleInput(data);
+	}
+
+	override render(width: number): string[] {
+		return this.slot.decorate(super.render(width), width);
 	}
 
 	override renderTopBorder(width: number, hiddenLineCount: number): string {
@@ -121,6 +165,16 @@ function findEditorMount(tui: any): EditorMount | undefined {
 
 let mount: EditorMount | undefined;
 let restore: (() => void) | undefined;
+let foreignSlot: SuggestionSlot | undefined;
+
+const canSuggest = (editor: any): boolean =>
+	typeof editor.getText === "function" && typeof editor.insertTextAtCursor === "function"
+	&& typeof editor.handleInput === "function" && typeof editor.render === "function";
+
+/** Tabline's own main editor when it is mounted, otherwise the decorated editor another extension mounted. */
+export function suggestionTarget(own?: TabEditor): SuggestionTarget | undefined {
+	return own ?? foreignSlot;
+}
 
 /** Check the editor's ancestors on ordinary frames, and rediscover after a remount. */
 export function attachBorders(refresh = false): boolean {
@@ -135,14 +189,24 @@ export function attachBorders(refresh = false): boolean {
 	const editor = next?.editor;
 	if (!editor || editor instanceof TabEditor) return !!editor;
 	const top = editor.renderTopBorder, bottom = editor.renderBottomBorder;
-	const topDesc = Object.getOwnPropertyDescriptor(editor, "renderTopBorder");
-	const bottomDesc = Object.getOwnPropertyDescriptor(editor, "renderBottomBorder");
-	const patchedTop = (w: number, h: number) => renderTop(w, h, () => top.call(editor, w, h), editor.workingStatusIndicator);
-	const patchedBottom = (w: number, h: number) => renderBottom(w, h, () => bottom.call(editor, w, h));
-	editor.renderTopBorder = patchedTop;
-	editor.renderBottomBorder = patchedBottom;
+	const patches: Array<[string, unknown]> = [
+		["renderTopBorder", (w: number, h: number) => renderTop(w, h, () => top.call(editor, w, h), editor.workingStatusIndicator)],
+		["renderBottomBorder", (w: number, h: number) => renderBottom(w, h, () => bottom.call(editor, w, h))],
+	];
+	if (canSuggest(editor)) {
+		const slot = new SuggestionSlot(editor, () => S.tui?.requestRender?.(), () => suggestionInput);
+		const handleInput = editor.handleInput, render = editor.render;
+		patches.push(
+			["handleInput", (data: string) => { if (!slot.handle(data)) handleInput.call(editor, data); }],
+			["render", (width: number) => slot.decorate(render.call(editor, width), width)],
+		);
+		foreignSlot = slot;
+	}
+	const saved = patches.map(([key, patched]) => [key, patched, Object.getOwnPropertyDescriptor(editor, key)] as const);
+	for (const [key, patched] of patches) editor[key] = patched;
 	restore = () => {
-		for (const [key, patched, desc] of [["renderTopBorder", patchedTop, topDesc], ["renderBottomBorder", patchedBottom, bottomDesc]] as const) {
+		foreignSlot = undefined;
+		for (const [key, patched, desc] of saved) {
 			if (editor[key] !== patched) continue; // someone re-patched after us: leave theirs
 			if (desc) Object.defineProperty(editor, key, desc);
 			else delete editor[key];
