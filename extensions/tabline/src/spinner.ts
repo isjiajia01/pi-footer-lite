@@ -60,16 +60,24 @@ const TOOL_ACTIONS = new Map<string, ToolActivity>([
 	["codemode", { kind: "tools", text: "running script" }], ["subagent", { kind: "tools", text: "running subagent" }],
 ]);
 const TEST_COMMAND = /^(?:(?:npm|pnpm|yarn|bun|cargo|go|swift)[ \t]+test|node[ \t]+--test|vitest|jest|pytest)(?:[ \t]+[\w./:@=+-]+)*$/;
-export const FRAME_MS = term.motion ? 55 : 120; // ~18fps with motion
+/** 12.5fps with motion, as Pi's own loader. Pi's regular mode repaints the whole scrollback per frame, so it gets half that. */
+export const FRAME_MS = 80;
+export const STILL_FRAME_MS = 120;
+export const REGULAR_FRAME_MS = 160;
+export const frameMs = (mode: unknown = S.tui?.mode) => !term.motion ? STILL_FRAME_MS : mode === "regular" ? REGULAR_FRAME_MS : FRAME_MS;
 const USER_PROMPT_MOTION_MS = 30_000;
 
 const pick = <X,>(a: X[]) => a[Math.floor(Math.random() * a.length)];
 let shimmerRevision = -1;
 let brandLab: K.Lab, highlightLab: K.Lab;
+/** Shimmer colors per band, like the rule fade (K.FADE_BAND_DELTA apart): the label changes every frame, so each distinct color is bytes on the wire. */
+let shimmerBands = 1;
+let shimmerSeqs: { mode: string; seqs: string[] } | undefined;
 const segmenter = new Intl.Segmenter();
 let lastLabel: { text: string; width: number; glyphs: { text: string; col: number }[] } | undefined;
 
 let frameTimer: ReturnType<typeof setInterval> | undefined;
+let frameTimerMs = 0;
 let indicatorUi: any;
 
 export function resetRun(run: RunState, now: number): void {
@@ -122,12 +130,14 @@ export function animateUserWait(elapsed: number): boolean {
 function syncFrameTimer(): void {
 	const elapsed = userWaitElapsed();
 	const live = S.enabled && (elapsed === undefined ? S.run.active : animateUserWait(elapsed));
+	if (live && frameTimer && frameTimerMs !== frameMs()) { clearInterval(frameTimer); frameTimer = undefined; } // TUI mode switched
 	if (live && !frameTimer) {
+		frameTimerMs = frameMs();
 		frameTimer = setInterval(() => {
-			if (S.waitingForUserSince !== undefined) syncFrameTimer();
+			syncFrameTimer();
 			if (frameTimer && S.run.active) easeShown(S.run);
 			redraw();
-		}, FRAME_MS);
+		}, frameTimerMs);
 		frameTimer.unref?.();
 	} else if (!live && frameTimer) {
 		clearInterval(frameTimer);
@@ -241,7 +251,14 @@ function shimmerLabel(text: string, elapsed: number, p: Painter): string {
 	if (shimmerRevision !== K.themeRevision) {
 		brandLab = K.srgbToOklab(K.TOKEN.brand.rgb);
 		highlightLab = K.srgbToOklab(K.TOKEN.brandHighlight.rgb);
+		shimmerBands = Math.max(1, Math.ceil(Math.hypot(highlightLab[0] - brandLab[0], highlightLab[1] - brandLab[1], highlightLab[2] - brandLab[2]) / K.FADE_BAND_DELTA));
+		shimmerSeqs = undefined;
 		shimmerRevision = K.themeRevision;
+	}
+	if (shimmerSeqs?.mode !== p.mode) {
+		const seqs = [""];
+		for (let band = 1; band <= shimmerBands; band++) seqs.push(K.fgSeq({ rgb: K.mixLab(brandLab, highlightLab, band / shimmerBands), a16: K.TOKEN.brand.a16 }, p.mode));
+		shimmerSeqs = { mode: p.mode, seqs };
 	}
 	if (lastLabel?.text !== text) {
 		let width = 0;
@@ -262,7 +279,8 @@ function shimmerLabel(text: string, elapsed: number, p: Painter): string {
 	let previous = "";
 	for (const glyph of glyphs) {
 		const intensity = Math.exp(-0.5 * ((glyph.col - x) / SHIMMER_SIGMA) ** 2);
-		const color = intensity < 0.02 ? base : K.fgSeq({ rgb: K.mixLab(brandLab, highlightLab, intensity), a16: K.TOKEN.brand.a16 }, p.mode);
+		const band = intensity < 0.02 ? 0 : Math.max(1, Math.round(intensity * shimmerBands));
+		const color = band === 0 ? base : shimmerSeqs!.seqs[band];
 		if (color !== previous) styled += color;
 		styled += glyph.text;
 		previous = color;

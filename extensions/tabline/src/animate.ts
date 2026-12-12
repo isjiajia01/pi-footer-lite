@@ -32,10 +32,25 @@ export function stopFocus(): void {
 }
 
 let pulseTimer: ReturnType<typeof setInterval> | undefined;
-/** Keep an 80ms redraw tick alive while `on` (and motion is allowed). Idempotent. */
-export function pulse(on: boolean): void {
-	if (on && !pulseTimer && term.motion) { pulseTimer = setInterval(redraw, 80); pulseTimer.unref?.(); }
-	else if (!on && pulseTimer) { clearInterval(pulseTimer); pulseTimer = undefined; }
+/** A status can stay live for hours (a relay waiting to reconnect); the pulse stops after this and the dot holds still. */
+export const PULSE_LIMIT_MS = 30_000;
+let pulseSince: number | undefined;
+let pulseExpired = false;
+/** Keep an 80ms redraw tick alive while `on` (and motion is allowed), for at most PULSE_LIMIT_MS per live stretch. Idempotent. */
+export function pulse(on: boolean, now = Date.now()): void {
+	if (!on) {
+		pulseSince = undefined;
+		pulseExpired = false;
+		if (pulseTimer) { clearInterval(pulseTimer); pulseTimer = undefined; }
+		return;
+	}
+	pulseSince ??= now;
+	if (!pulseExpired && now - pulseSince >= PULSE_LIMIT_MS) {
+		pulseExpired = true;
+		if (pulseTimer) { clearInterval(pulseTimer); pulseTimer = undefined; }
+		redraw(); // repaint once with the still dot
+	}
+	if (!pulseExpired && !pulseTimer && term.motion) { pulseTimer = setInterval(redraw, 80); pulseTimer.unref?.(); }
 }
 
 export const timersIdle = () => !focusTimer && !pulseTimer;
@@ -47,5 +62,5 @@ export const wave = (now: number, periodMs: number) => (Math.sin((now / periodMs
 export function pulseColor(tok: keyof typeof K.TOKEN, now: number, periodMs = 1200, dL = 0.25): K.C {
 	const hi = K.srgbToOklab(K.TOKEN[tok].rgb);
 	const lo: K.Lab = [hi[0] - dL, hi[1], hi[2]];
-	return { rgb: K.mixLab(lo, hi, wave(now, periodMs)), a16: K.TOKEN[tok].a16 };
+	return { rgb: K.mixLab(lo, hi, pulseExpired ? 1 : wave(now, periodMs)), a16: K.TOKEN[tok].a16 };
 }

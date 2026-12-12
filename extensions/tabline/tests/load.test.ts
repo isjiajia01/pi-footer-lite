@@ -139,6 +139,43 @@ test("footer asks Pi for context usage once per session leaf and model", async (
 	}
 });
 
+test("a live status pulses for at most PULSE_LIMIT_MS, then holds still until it goes quiet", async () => {
+	const { pulse, timersIdle, PULSE_LIMIT_MS } = await import("../src/animate.ts");
+	const { term } = await import("../src/paint.ts");
+	const motion = term.motion;
+	try {
+		term.motion = true;
+		pulse(true, 0);
+		assert.equal(timersIdle(), false);
+		pulse(true, PULSE_LIMIT_MS - 1);
+		assert.equal(timersIdle(), false);
+		pulse(true, PULSE_LIMIT_MS);
+		assert.equal(timersIdle(), true);
+		pulse(true, PULSE_LIMIT_MS + 5_000);
+		assert.equal(timersIdle(), true, "an expired pulse does not restart while the status stays live");
+		pulse(false);
+		pulse(true, PULSE_LIMIT_MS + 6_000);
+		assert.equal(timersIdle(), false, "a new live stretch pulses again");
+	} finally {
+		pulse(false);
+		term.motion = motion;
+	}
+});
+
+test("Pi's regular TUI mode gets half the animation frame rate", async () => {
+	const { frameMs, FRAME_MS, REGULAR_FRAME_MS } = await import("../src/spinner.ts");
+	const { term } = await import("../src/paint.ts");
+	const motion = term.motion;
+	try {
+		term.motion = true;
+		assert.equal(frameMs("fullscreen"), FRAME_MS);
+		assert.equal(frameMs("regular"), REGULAR_FRAME_MS);
+		assert.equal(REGULAR_FRAME_MS, FRAME_MS * 2);
+	} finally {
+		term.motion = motion;
+	}
+});
+
 test("footer replacement stops its pulse and appearance listener", async () => {
 	const { footerFactory } = await import("../src/footer.ts");
 	const { term } = await import("../src/paint.ts");
@@ -435,7 +472,7 @@ test("built-in suggestions use the settled reply and stay in the main editor", a
 		assert.deepEqual(sent, {
 			userMessages: ["Weiter mit Punkt 2", "能把这个逻辑链弄得清楚点吗", `你看看${"长".repeat(400)}`],
 			replyLanguage: "Chinese",
-			assistantReply: `${"x".repeat(7_995)}\u200B@file`,
+			assistantReply: `${"x".repeat(2_995)}\u200B@file`,
 		});
 		const preview = () => editor.render(40).join("\n");
 		assert.match(preview(), /generating suggestion…/u, "the pending note sits in the empty input line");

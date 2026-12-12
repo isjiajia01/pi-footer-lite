@@ -122,14 +122,9 @@ The spinner is one fixed 12-frame array. A frame indexes it at the existing 120 
   the subprocess; its existing 500ms timeout bounds it. At most one read plus one queued refresh
   exists, and results after shutdown do not redraw.
 
-## Adjacent finding (not changed)
+## Adjacent finding (fixed in c071982)
 
-`src/spinner.ts` computes `BRAND_LAB` / `HI_LAB` at module import. Animated truecolor shimmer
-therefore still interpolates old dark-palette endpoints after switching to light; non-animated
-text uses the corrected Painter. This is a pre-existing appearance defect, outside this pass's
-byte-identical requirement. It deserves a separate light-shimmer regression/fix, not a hidden
-visual change under a performance claim. Existing contrast tests cover footer/status text,
-not every animated shimmer sample.
+The shimmer endpoints used to be computed once at import, so the light theme shimmered with dark-palette colors. `shimmerLabel` now recomputes them whenever `themeRevision` changes; `tests/shimmer.test.ts` covers light visibility and an exact dark → light → dark round trip.
 
 ## Keep-awake pass (2026-12-01)
 
@@ -178,6 +173,18 @@ CPU profiles (`--cpu-prof`, one run each) showed the same: the write to the term
 **4. Change.** The fade is cut into bands no more than 0.025 apart in OKLab (about one just-noticeable step, on a one-row line): 18 bands on a dark background, 17 on a light one (`fadeBands`, `FADE_BAND_DELTA` in `color.ts`). The endpoints are unchanged, so the last column still lands exactly on the full fade. At width 140 the running top rule drops from 1,992 to 1,026 bytes and from 93 to 38 escape sequences (dark; light is 996 bytes). What is left is mostly the 420 bytes of `─` glyphs and the shimmer's per-character colors. All 94 changed motion snapshots and 86 truecolor snapshots differ only in color escapes; their visible text is identical, and the changed ones are about half the size. After the change: 18.3-18.8 KB/s measured; `writeUtf8String` 542 ms and 2.32 s busy in a single profile run (before: 1,172 ms and 3.55 s; stock: 32 ms and 1.72 s), so roughly two thirds of Tabline's extra busy time went away. `tests/rule-bytes.test.ts` guards the endpoints, the step size and a byte budget (<= 1,100 bytes and <= 45 escapes at width 140).
 
 **Not done.** Shimmer colors are not banded (about 240 bytes per frame; the shimmer's visibility mattered more). No run-length escape such as REP was used, because `visibleWidth` and several terminals do not understand it. The CPU difference to stock is within the run-to-run noise of this method.
+
+## Frame-rate and suggestion pass (2026-12-12)
+
+| Change | Evidence | Behavior/risk |
+|---|---|---|
+| Animation frame 55 → 80 ms (Pi's own loader cadence) | 18 → 12.5 frames/s: about 31% fewer rewritten rows, so bytes/s and render calls fall by the same share | Spinner glyphs with 70 ms cadences now skip a frame now and then. Motion goldens differ only in glyph phase and elapsed seconds, because the harness ticks by frame count. |
+| Pi `regular` mode gets 160 ms frames (`frameMs`, read from `tui.mode`; the timer restarts if the mode switches) | Regular mode repaints the whole scrollback each frame (26 ms at 9,000 components, render pass above) | Fullscreen, the default, is unchanged apart from the row above. |
+| Shimmer colors banded like the rule fade (`FADE_BAND_DELTA` apart in OKLab, escape strings cached per palette revision and color mode) | Neighbouring glyphs near the highlight's tails now share an escape (`wor` instead of `w`,`o`,`r` in the golden); the escape strings are no longer built every frame | Peak and base colors unchanged; light shimmer tests still pass. |
+| A live status pulse stops after 30 s (`PULSE_LIMIT_MS`) and the dot holds at full color until the status goes quiet | Before, a relay waiting to reconnect kept an 80 ms timer alive indefinitely | The next live stretch pulses again (tested). |
+| Prompt-suggestion reply excerpt 8,000 → 3,000 characters | Measured on `devin/swe-2-flash-medium-lightning`: with the provider's automatic prefix cache warm (2,048 tokens cached), 8,000 and 3,000 both answer in 0.41–0.47 s. The very first request (nothing cached) took 7.2 s; the gain from the shorter excerpt is limited to such uncached requests, which send ~2,200 fewer tokens, and was not measured separately | The next step is nearly always in the reply's last lines. |
+
+**Not changed.** Pi does not send `sessionId` to this OpenAI-compatible gateway (session-affinity headers are OpenRouter-only by default), and the provider already caches the fixed system-prompt prefix, so there is nothing to add for caching. Streaming the suggestion was skipped: it is one line, it is checked whole for `NO_SUGGESTION`, and it is only shown once the run settles. The synchronous startup `git rev-parse` and appearance check (~14 ms) stay, because making them async gives a wrong-colored first frame.
 
 ## Validation and deployment
 

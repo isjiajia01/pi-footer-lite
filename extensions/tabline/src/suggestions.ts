@@ -5,7 +5,8 @@ import { CONFIG_DIR_NAME, getAgentDir, type AgentEndEvent, type ExtensionContext
 import { replaceControlCharacters, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import type { SuggestionTarget } from "./editor.ts";
 
-const REPLY_LIMIT = 8_000;
+/** The next step is nearly always in the reply's last lines; a shorter input answers sooner. */
+const REPLY_LIMIT = 3_000;
 /** How many of the user's latest messages go along, and how much of each; the newest one carries the task. */
 const USER_MESSAGE_COUNT = 4;
 const USER_MESSAGE_LIMIT = 400;
